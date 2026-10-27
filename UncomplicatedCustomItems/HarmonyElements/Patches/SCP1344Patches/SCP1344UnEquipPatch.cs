@@ -34,9 +34,10 @@ namespace UncomplicatedCustomItems.HarmonyElements.Patches
                         
                     if (item is not LabApi.Features.Wrappers.Scp1344Item scp1344)
                     {
-                        LogManager.Debug($"{nameof(Postfix)}: {item.Type} is not SCP1344!");
+                        LogManager.Debug($"{item.Type} is not SCP1344!");
                         return;
                     }
+                    
                     if (scp1344.Status != Scp1344Status.Deactivating)
                         return;
 

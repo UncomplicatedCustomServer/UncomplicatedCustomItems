@@ -1,3 +1,4 @@
+using System.Linq;
 using HarmonyLib;
 using InventorySystem.Items.Firearms;
 using InventorySystem.Items.Firearms.Attachments;
@@ -21,9 +22,6 @@ namespace UncomplicatedCustomItems.HarmonyElements.Patches
 
             if (param == AttachmentParam.MagazineCapacityModifier)
                 __result = 0f;
-
-            if (data.ParameterModifiers is null)
-                return;
 
             foreach (ParameterObject paramobj in data.ParameterModifiers)
             {
