@@ -11,9 +11,9 @@ namespace UncomplicatedCustomItems.API.CustomModuleAPI.CustomModules
         public override string Name => "ExplosiveBullets";
 
         public float DamageRadius { get; set; }
-        public float SCPDamageMultiplier { get; set; }
-        public float DoorDamageMultiplier { get; set; }
-        public float PlayerDamageMultiplier { get; set; }
+        public float SCPDamageMultiplier { get; set; } = 1f;
+        public float DoorDamageMultiplier { get; set; } = 1f;
+        public float PlayerDamageMultiplier { get; set; } = 1f;
 
         public void Prescan(Player player, Item item, Ray ray, HitscanResult result)
         {

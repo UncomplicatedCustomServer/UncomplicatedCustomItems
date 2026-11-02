@@ -30,15 +30,15 @@ namespace UncomplicatedCustomItems.API.CustomModuleAPI.CustomModules
                 {
                     Timing.CallDelayed(Timing.WaitForOneFrame, () =>
                     {
-                        ExplosiveGrenadeProjectile? firstgrenade = (ExplosiveGrenadeProjectile?)ExplosiveGrenadeProjectile.SpawnActive(ev.Position, ItemType.GrenadeHE, ev.Player, (double)FuseTime / 2);
                         for (int i = 0; i < AmountToSpawn; i++)
                         {
                             Vector3 position = ServerHandler.ClusterOffset(ev.Position);
-                            ExplosiveGrenadeProjectile? grenade = (ExplosiveGrenadeProjectile?)ExplosiveGrenadeProjectile.SpawnActive(position, ItemToSpawn, ev.Player, (double)FuseTime);
+                            TimedGrenadeProjectile? grenade = TimedGrenadeProjectile.SpawnActive(position, ItemToSpawn, ev.Player, (double)FuseTime);
                             if (grenade != null)
                             {
                                 grenade.GameObject.transform.localScale = scale;
-                                grenade.ScpDamageMultiplier = ScpDamageMultiplier;
+                                if (grenade is ExplosiveGrenadeProjectile explosive)
+                                    explosive.ScpDamageMultiplier = ScpDamageMultiplier;
                             }
                         }
                     });

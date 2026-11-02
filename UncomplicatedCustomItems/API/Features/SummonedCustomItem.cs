@@ -7,6 +7,7 @@ using InventorySystem.Items.Firearms.Modules;
 using InventorySystem.Items.Firearms.Modules.Scp127;
 using InventorySystem.Items.Jailbird;
 using InventorySystem.Items.Keycards;
+using InventorySystem.Items.Usables.Scp244;
 using LabApi.Events.Arguments.PlayerEvents;
 using LabApi.Events.Arguments.ServerEvents;
 using LabApi.Features.Wrappers;
@@ -92,7 +93,9 @@ namespace UncomplicatedCustomItems.API.Features
 
                 if (field != 0)
                 {
-                    _bySerial.Remove(field);
+                    if (_bySerial.TryGetValue(field, out SummonedCustomItem? tracked) && tracked == this)
+                        _bySerial.Remove(field);
+
                     _activeSerials.Remove(field);
                 }
 
@@ -114,6 +117,11 @@ namespace UncomplicatedCustomItems.API.Features
         internal bool FlashLightToggle { get; set; }
 
         internal bool PropertiesSet { get; set; }
+
+        private int? _savedHelmetEfficacy;
+        private int? _savedVestEfficacy;
+        private float? _savedStaminaUseMultiplier;
+        private float? _savedMicroHidEnergy;
 
         internal List<CustomModuleBase> CustomModules { get; set; } = [];
 
@@ -138,7 +146,7 @@ namespace UncomplicatedCustomItems.API.Features
             Pickup = pickup;
             Serial = item != null ? item.Serial : pickup?.Serial ?? 0;
 
-            if (IsPickup)
+            if (IsPickup && rotation != default)
                 Pickup?.Rotation = rotation;
 
             SetProperties();
@@ -165,6 +173,13 @@ namespace UncomplicatedCustomItems.API.Features
 
         public static void Cleanup()
         {
+            foreach (SummonedCustomItem item in List.ToArray())
+            {
+                CustomModuleManager.Destroy(item);
+                item.DestroyLight();
+                item.StopAmmoRegen();
+            }
+
             List.Clear();
             _activeSerials.Clear();
             _bySerial.Clear();
@@ -177,6 +192,17 @@ namespace UncomplicatedCustomItems.API.Features
                 return;
 
             PlayerCache.Remove(player);
+
+            foreach (SummonedCustomItem item in List.Where(i => i.Owner == player && i.Item != null).ToArray())
+            {
+                CustomModuleManager.Destroy(item);
+                item.DestroyLight();
+                item.StopAmmoRegen();
+                item.Item = null;
+                item.Owner = null;
+                item.Serial = 0;
+                List.Remove(item);
+            }
         }
 
         public void SetProperties()
@@ -190,9 +216,9 @@ namespace UncomplicatedCustomItems.API.Features
                         break;
 
                     case CustomItemType.Armor when Item is Armor armor && CustomItem.CustomData is ArmorData armorData:
-                        armor.Base.HelmetEfficacy = armorData.HeadProtection;
-                        armor.Base.VestEfficacy = armorData.BodyProtection;
-                        armor.Base._staminaUseMultiplier = armorData.StaminaUseMultiplier;
+                        armor.Base.HelmetEfficacy = _savedHelmetEfficacy ?? armorData.HeadProtection;
+                        armor.Base.VestEfficacy = _savedVestEfficacy ?? armorData.BodyProtection;
+                        armor.Base._staminaUseMultiplier = _savedStaminaUseMultiplier ?? armorData.StaminaUseMultiplier;
                         break;
 
                     case CustomItemType.Weapon when Item is FirearmItem firearm && CustomItem.CustomData is WeaponData weaponData:
@@ -215,24 +241,23 @@ namespace UncomplicatedCustomItems.API.Features
                         break;
 
                     case CustomItemType.MicroHID when Item is MicroHIDItem microHID && CustomItem.CustomData is MicroHIDData microData:
-                        microHID.Energy = microData.Energy;
+                        microHID.Energy = _savedMicroHidEnergy ?? microData.Energy;
                         if (microData.Broken)
                             microHID.Base.BrokenSync.ServerSetBroken();
                         break;
 
                     case CustomItemType.ParticleDisruptor when Item is ParticleDisruptorItem pd && CustomItem.CustomData is ParticleDisruptorData pdData:
                         pd.Base.TryGetModule<DisruptorHitregModule>(out var hitregModule);
-                        if (pdData.Penetration > 1)
-                            pdData.Penetration /= 100;
-
-                        hitregModule.BasePenetration = pdData.Penetration;
+                        hitregModule.BasePenetration = pdData.Penetration > 1f ? pdData.Penetration / 100f : pdData.Penetration;
                         break;
 
                     case CustomItemType.Light when Item is FlashlightItem flashLight && !PropertiesSet && CustomItem.CustomData is FlashlightData flData:
                         if (flashLight.CurrentOwner?.GameObject == null)
                             break;
 
+                        DestroyLight();
                         CreateAndAttachLightToItem(flashLight.CurrentOwner.GameObject.transform, flData, new Vector3(0.05f, 0.35f, 0.5f));
+                        PropertiesSet = true;
                         LogManager.Info($"{Light?.Position}, {Light?.Parent}, {flashLight.IsEmitting}, {Light?.Base?.enabled}");
                         break;
 
@@ -240,7 +265,9 @@ namespace UncomplicatedCustomItems.API.Features
                         if (lantern.CurrentOwner?.GameObject == null)
                             break;
 
+                        DestroyLight();
                         CreateAndAttachLightToItem(lantern.CurrentOwner.GameObject.transform, lanData, new Vector3(0.05f, 0f, 0.5f));
+                        PropertiesSet = true;
                         break;
 
                     case CustomItemType.SCPItem:
@@ -270,10 +297,7 @@ namespace UncomplicatedCustomItems.API.Features
                     case CustomItemType.ParticleDisruptor when CustomItem.CustomData is ParticleDisruptorData pdData && Pickup != null:
                         Pickup.Base.Info.ItemId.TryGetTemplate<ParticleDisruptor>(out var particleDisruptor);
                         particleDisruptor.TryGetModule<DisruptorHitregModule>(out var hitregModule2);
-                        if (pdData.Penetration > 1)
-                            pdData.Penetration /= 100;
-                            
-                        hitregModule2.BasePenetration = pdData.Penetration;
+                        hitregModule2.BasePenetration = pdData.Penetration > 1f ? pdData.Penetration / 100f : pdData.Penetration;
                         break;
 
                     case CustomItemType.Light:
@@ -338,7 +362,7 @@ namespace UncomplicatedCustomItems.API.Features
 
         public void HandleKeycardPickup(KeycardData kd)
         {
-            LabApi.Features.Wrappers.KeycardPickup? keycardPickup = (LabApi.Features.Wrappers.KeycardPickup?)LabApi.Features.Wrappers.KeycardPickup.Create(CustomItem.Item, Pickup?.Position ?? Vector3.one);
+            LabApi.Features.Wrappers.KeycardPickup? keycardPickup = (LabApi.Features.Wrappers.KeycardPickup?)LabApi.Features.Wrappers.KeycardPickup.Create(CustomItem.Item, Pickup?.Position ?? Vector3.one, Pickup?.Rotation ?? Quaternion.identity, Vector3.one, networkSpawn: false);
             if (keycardPickup == null)
                 return;
 
@@ -412,11 +436,8 @@ namespace UncomplicatedCustomItems.API.Features
 
             if (HitscanHitregModule != null)
             {
-                if (wd.Penetration > 1)
-                    wd.Penetration /= 100;
-                
                 HitscanHitregModule.BaseDamage = wd.Damage;
-                HitscanHitregModule.BasePenetration = wd.Penetration;
+                HitscanHitregModule.BasePenetration = wd.Penetration > 1f ? wd.Penetration / 100f : wd.Penetration;
                 HitscanHitregModule.BaseBulletInaccuracy = wd.Inaccuracy;
                 HitscanHitregModule.DamageFalloffDistance = wd.DamageFalloffDistance;
             }
@@ -426,7 +447,7 @@ namespace UncomplicatedCustomItems.API.Features
 
         public void HandleWeaponPickup(WeaponData wd)
         {
-            var firearmPickup = (LabApi.Features.Wrappers.FirearmPickup?)LabApi.Features.Wrappers.FirearmPickup.Create(CustomItem.Item, Pickup?.Position ?? Vector3.one);
+            var firearmPickup = (LabApi.Features.Wrappers.FirearmPickup?)LabApi.Features.Wrappers.FirearmPickup.Create(CustomItem.Item, Pickup?.Position ?? Vector3.one, Pickup?.Rotation ?? Quaternion.identity, Vector3.one, networkSpawn: false);
             if (firearmPickup == null)
                 return;
 
@@ -473,11 +494,8 @@ namespace UncomplicatedCustomItems.API.Features
 
             if (HitscanHitregModule != null)
             {
-                if (wd.Penetration > 1)
-                    wd.Penetration /= 100;
-
                 HitscanHitregModule.BaseDamage = wd.Damage;
-                HitscanHitregModule.BasePenetration = wd.Penetration;
+                HitscanHitregModule.BasePenetration = wd.Penetration > 1f ? wd.Penetration / 100f : wd.Penetration;
                 HitscanHitregModule.BaseBulletInaccuracy = wd.Inaccuracy;
                 HitscanHitregModule.DamageFalloffDistance = wd.DamageFalloffDistance;
             }
@@ -491,6 +509,8 @@ namespace UncomplicatedCustomItems.API.Features
 
         public void CreateAndAttachLightToItem(Transform parentTransform, FlashlightData data, Vector3 localPos)
         {
+            DestroyLight();
+
             Light newLight = Light.Create(parentTransform);
             if (!ColorUtility.TryParseHtmlString(data.HexColor, out Color color))
                 color = Color.white;
@@ -509,6 +529,17 @@ namespace UncomplicatedCustomItems.API.Features
             Timing.RunCoroutine(LightFacingForward());
         }
 
+        internal void DestroyLight()
+        {
+            if (Light == null)
+                return;
+
+            if (!Light.IsDestroyed)
+                Light.Destroy();
+
+            Light = null;
+        }
+
         public void HandlePickupLight()
         {
             if (Pickup == null)
@@ -520,6 +551,7 @@ namespace UncomplicatedCustomItems.API.Features
                 if (CustomItem.CustomData is not FlashlightData data)
                     return;
 
+                DestroyLight();
                 Light newLight = Light.Create(flashItem.gameObject.transform.position);
                 if (!ColorUtility.TryParseHtmlString(data.HexColor, out Color color))
                     color = Color.white;
@@ -537,6 +569,7 @@ namespace UncomplicatedCustomItems.API.Features
                 newLight.SyncInterval = 0;
                 Light = newLight;
                 newLight.Base.enabled = true;
+                PropertiesSet = true;
             }
 
             if (Pickup.Type is ItemType.Lantern && !PropertiesSet)
@@ -545,6 +578,7 @@ namespace UncomplicatedCustomItems.API.Features
                 if (CustomItem.CustomData is not FlashlightData data)
                     return;
 
+                DestroyLight();
                 Light newLight = Light.Create(lantern.gameObject.transform.position);
                 if (!ColorUtility.TryParseHtmlString(data.HexColor, out Color color))
                     color = Color.white;
@@ -562,6 +596,7 @@ namespace UncomplicatedCustomItems.API.Features
                 newLight.SyncInterval = 0;
                 Light = newLight;
                 newLight.Base.enabled = true;
+                PropertiesSet = true;
             }
         }
 
@@ -595,11 +630,8 @@ namespace UncomplicatedCustomItems.API.Features
                     if (!PropertiesSet)
                         Scp127MagazineModule.AmmoStored = scp127Data.MaxAmmo;
 
-                    if (scp127Data.Penetration > 1)
-                        scp127Data.Penetration /= 100;
-
                     Scp127Hitscan.BaseDamage = scp127Data.Damage;
-                    Scp127Hitscan.BasePenetration = scp127Data.Penetration;
+                    Scp127Hitscan.BasePenetration = scp127Data.Penetration > 1f ? scp127Data.Penetration / 100f : scp127Data.Penetration;
                     Scp127Hitscan.BaseBulletInaccuracy = scp127Data.Inaccuracy;
                     Scp127Hitscan.DamageFalloffDistance = scp127Data.DamageFalloffDistance;
                     Scp127MagazineModule.ServerResyncData();
@@ -616,14 +648,14 @@ namespace UncomplicatedCustomItems.API.Features
             if ((Pickup.Type == ItemType.SCP244a || Pickup.Type == ItemType.SCP244b) && CustomItem.CustomData is SCP244Data s244a)
             {
                 LogManager.Debug($"SCPItem is SCP-244");
-                Scp244Pickup? scp244Pickup = (Scp244Pickup?)Pickup.Create(CustomItem.Item, Pickup.Position, Pickup.Rotation);
+                Scp244Pickup? scp244Pickup = (Scp244Pickup?)Pickup.Create(CustomItem.Item, Pickup.Position, Pickup.Rotation, Vector3.one, networkSpawn: false);
                 if (scp244Pickup == null)
                     return;
 
                 scp244Pickup.Base.MaxDiameter = s244a.MaxDiameter;
                 scp244Pickup.Base._activationDot = s244a.ActivationDot;
                 scp244Pickup.Base._health = s244a.Health;
-                scp244Pickup.Base.enabled = s244a.Primed;
+                scp244Pickup.State = s244a.Primed ? Scp244State.Active : Scp244State.Idle;
                 Pickup.Destroy();
                 scp244Pickup.Spawn();
                 Pickup = scp244Pickup;
@@ -634,7 +666,7 @@ namespace UncomplicatedCustomItems.API.Features
             if (Pickup.Type == ItemType.GunSCP127 && CustomItem.CustomData is SCP127Data s127)
             {
                 LogManager.Debug($"SCPItem is SCP-127");
-                var scpFirearmPickup = (LabApi.Features.Wrappers.FirearmPickup?)Pickup.Create(CustomItem.Item, Pickup.Position, Pickup.Rotation);
+                var scpFirearmPickup = (LabApi.Features.Wrappers.FirearmPickup?)Pickup.Create(CustomItem.Item, Pickup.Position, Pickup.Rotation, Vector3.one, networkSpawn: false);
                 if (scpFirearmPickup == null)
                     return;
 
@@ -652,11 +684,8 @@ namespace UncomplicatedCustomItems.API.Features
                     if (!PropertiesSet)
                         Scp127MagazineModule.AmmoStored = s127.MaxAmmo;
 
-                    if (s127.Penetration > 1)
-                        s127.Penetration /= 100;
-
                     Scp127Hitscan.BaseDamage = s127.Damage;
-                    Scp127Hitscan.BasePenetration = s127.Penetration;
+                    Scp127Hitscan.BasePenetration = s127.Penetration > 1f ? s127.Penetration / 100f : s127.Penetration;
                     Scp127Hitscan.BaseBulletInaccuracy = s127.Inaccuracy;
                     Scp127Hitscan.DamageFalloffDistance = s127.DamageFalloffDistance;
                     Scp127MagazineModule.ServerResyncData();
@@ -677,14 +706,13 @@ namespace UncomplicatedCustomItems.API.Features
 
             switch (CustomItem.CustomItemType)
             {
-                case CustomItemType.Armor when Item is Armor armor && CustomItem.CustomData is ArmorData armorData:
-                    armorData.HeadProtection = armor.Base.HelmetEfficacy;
-                    armorData.BodyProtection = armor.Base.VestEfficacy;
-                    armorData.StaminaUseMultiplier = armor.Base._staminaUseMultiplier;
-                    armorData.StaminaRegenMultiplier = armor.Base.StaminaRegenMultiplier;
+                case CustomItemType.Armor when Item is Armor armor && CustomItem.CustomData is ArmorData:
+                    _savedHelmetEfficacy = armor.Base.HelmetEfficacy;
+                    _savedVestEfficacy = armor.Base.VestEfficacy;
+                    _savedStaminaUseMultiplier = armor.Base._staminaUseMultiplier;
                     break;
 
-                case CustomItemType.Weapon when Item is FirearmItem firearm && CustomItem.CustomData is WeaponData weaponData:
+                case CustomItemType.Weapon when Item is FirearmItem firearm && CustomItem.CustomData is WeaponData:
                     foreach (ModuleBase module in firearm.Base.Modules)
                     {
                         switch (module)
@@ -699,20 +727,11 @@ namespace UncomplicatedCustomItems.API.Features
                         }
                     }
 
-                    if (MagazineModule != null && HitscanHitregModule != null)
-                    {
-                        weaponData.MaxAmmo = MagazineModule.AmmoStored;
-                        weaponData.Damage = HitscanHitregModule.BaseDamage;
-                        weaponData.Penetration = HitscanHitregModule.BasePenetration;
-                        weaponData.Inaccuracy = HitscanHitregModule.BaseBulletInaccuracy;
-                        weaponData.DamageFalloffDistance = HitscanHitregModule.DamageFalloffDistance;
-                        MagazineModule.ServerResyncData();
-                    }
-
+                    MagazineModule?.ServerResyncData();
                     break;
 
-                case CustomItemType.MicroHID when Item is MicroHIDItem microHID && CustomItem.CustomData is MicroHIDData microHIDData:
-                    microHIDData.Energy = microHID.Energy;
+                case CustomItemType.MicroHID when Item is MicroHIDItem microHID && CustomItem.CustomData is MicroHIDData:
+                    _savedMicroHidEnergy = microHID.Energy;
                     break;
 
                 case CustomItemType.Light when Item.Type is ItemType.Flashlight && CustomItem.CustomData is FlashlightData:
@@ -723,7 +742,7 @@ namespace UncomplicatedCustomItems.API.Features
                     Light?.Intensity = 0;
                     break;
 
-                case CustomItemType.SCPItem when Item is FirearmItem scpFirearm && CustomItem.CustomData is SCP127Data scp127Data:
+                case CustomItemType.SCPItem when Item is FirearmItem scpFirearm && CustomItem.CustomData is SCP127Data:
                     foreach (ModuleBase module in scpFirearm.Base.Modules)
                     {
                         switch (module)
@@ -738,16 +757,7 @@ namespace UncomplicatedCustomItems.API.Features
                         }
                     }
 
-                    if (Scp127MagazineModule != null && Scp127Hitscan != null)
-                    {
-                        scp127Data.MaxAmmo = Scp127MagazineModule.AmmoStored;
-                        scp127Data.Damage = Scp127Hitscan.BaseDamage;
-                        scp127Data.Penetration = Scp127Hitscan.BasePenetration;
-                        scp127Data.Inaccuracy = Scp127Hitscan.BaseBulletInaccuracy;
-                        scp127Data.DamageFalloffDistance = Scp127Hitscan.DamageFalloffDistance;
-                        Scp127MagazineModule.ServerResyncData();
-                    }
-
+                    Scp127MagazineModule?.ServerResyncData();
                     break;
             }
         }
@@ -794,6 +804,8 @@ namespace UncomplicatedCustomItems.API.Features
 
         internal void StartAmmoRegen(FirearmItem firearm)
         {
+            StopAmmoRegen();
+
             if (HasModule<CustomModuleAPI.CustomModules.AmmoRegen>())
                 RegenHandle = Timing.RunCoroutine(AmmoRegen(firearm));
         }
@@ -823,25 +835,27 @@ namespace UncomplicatedCustomItems.API.Features
 
         internal IEnumerator<float> LightFacingForward()
         {
-            while (Owner != null)
+            Light? light = Light;
+            while (Owner != null && light != null && !light.IsDestroyed)
             {
                 if (Owner.CurrentItem == null || Serial != Owner.CurrentItem.Serial || !Toggled)
                 {
-                    Light?.Intensity = 0;
+                    light.Intensity = 0;
                 }
                 else
                 {
                     if (CustomItem.CustomData is not FlashlightData data)
                         yield break;
 
-                    Light?.Intensity = data.Intensity;
-                    Light?.Base.transform.forward = Owner.Camera.forward;
+                    light.Intensity = data.Intensity;
+                    light.Base.transform.forward = Owner.Camera.forward;
                 }
 
                 yield return Timing.WaitForOneFrame;
             }
 
-            Light?.Intensity = 0;
+            if (light != null && !light.IsDestroyed)
+                light.Intensity = 0;
         }
 
         public void LoadBadge(Player player)
@@ -891,11 +905,21 @@ namespace UncomplicatedCustomItems.API.Features
 
         internal void OnPickup(PlayerPickedUpItemEventArgs pickedUp)
         {
+            if (CustomItem.CustomItemType == CustomItemType.Light)
+            {
+                DestroyLight();
+                PropertiesSet = false;
+                Toggled = false;
+            }
+
             Pickup = null;
             Item = pickedUp.Item;
             Owner = pickedUp.Player;
             SetProperties();
             HandleEvent(pickedUp.Player, ItemEvents.Pickup, pickedUp.Item.Serial);
+
+            if (Item is FirearmItem firearm)
+                StartAmmoRegen(firearm);
 
             if (!PlayerCache.TryGetValue(pickedUp.Player, out var set))
             {
@@ -908,13 +932,31 @@ namespace UncomplicatedCustomItems.API.Features
 
         public void OnDrop(PlayerDroppedItemEventArgs dropped)
         {
+            SaveProperties();
+            StopAmmoRegen();
+
+            if (CustomItem.CustomItemType == CustomItemType.Light)
+            {
+                DestroyLight();
+                PropertiesSet = false;
+                Toggled = false;
+            }
+
             Pickup = dropped.Pickup;
             Item = null;
+            Serial = dropped.Pickup.Serial;
             if (Owner != null && PlayerCache.TryGetValue(Owner, out var set))
+            {
                 set.Remove(this);
+                if (set.Count == 0)
+                    PlayerCache.Remove(Owner);
+            }
 
             Owner = null;
-            SaveProperties();
+
+            if (CustomItem.CustomItemType == CustomItemType.Light)
+                SetProperties();
+
             HandleEvent(dropped.Player, ItemEvents.Drop, dropped.Pickup.Serial);
         }
 
@@ -923,9 +965,14 @@ namespace UncomplicatedCustomItems.API.Features
             Pickup = ev.Projectile;
             Item = null;
             Owner = ev.Projectile.LastOwner;
+            Serial = ev.Projectile.Serial;
 
             if (ev.Player != null && PlayerCache.TryGetValue(ev.Player, out var set))
+            {
                 set.Remove(this);
+                if (set.Count == 0)
+                    PlayerCache.Remove(ev.Player);
+            }
         }
 
         public void OnDetonated(ProjectileExplodedEventArgs ev)
@@ -1134,6 +1181,8 @@ namespace UncomplicatedCustomItems.API.Features
         {
             CustomModuleManager.Destroy(this);
             List.Remove(this);
+
+            DestroyLight();
 
             if (Owner != null && PlayerCache.TryGetValue(Owner, out var ownerSet))
             {

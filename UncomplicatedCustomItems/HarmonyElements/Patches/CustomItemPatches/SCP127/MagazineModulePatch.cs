@@ -18,7 +18,7 @@ namespace UncomplicatedCustomItems.HarmonyElements.Patches
             if (__result is not Scp127MagazineModule.RegenerationSettings original)
                 return;
                 
-            if (APICustomItem.TryGet(__instance.Item.ItemSerial, out var item2) && item2 is CustomSCP127 custom127)
+            if (SummonedAPICustomItem.TryGet(__instance.Item.ItemSerial, out var summonedApiItem) && summonedApiItem?.CustomItem is CustomSCP127 custom127)
             {
                 try
                 {

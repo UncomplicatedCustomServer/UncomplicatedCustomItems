@@ -27,7 +27,7 @@ namespace UncomplicatedCustomItems.HarmonyElements.Patches
                 return false;
             }
 
-            if (APICustomItem.TryGet(__instance.ItemSerial, out APICustomItem? apiitem) && apiitem != null && apiitem is CustomMedkit or CustomPainkillers or CustomAdrenaline or CustomSCP207 or CustomSCP1853)
+            if (SummonedAPICustomItem.TryGet(__instance.ItemSerial, out SummonedAPICustomItem? summonedApiItem) && summonedApiItem?.CustomItem is APICustomItem apiitem && apiitem is CustomMedkit or CustomPainkillers or CustomAdrenaline or CustomSCP207 or CustomSCP1853)
             {
                 Apply(__instance, apiitem);
                 __instance._alreadyActivated = true;

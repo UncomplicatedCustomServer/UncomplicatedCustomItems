@@ -132,10 +132,16 @@ namespace UncomplicatedCustomItems.Integrations
                     return true;
                 }
 
-                if (Utilities.TryGetCustomItem(labitem.Serial, out CustomItem customItem))
+                if (uint.TryParse(itemName, out uint id) && Utilities.TryGetCustomItem(id, out CustomItem customItem))
                 {
                     LogManager.Debug($"Giving UCI custom item '{customItem.Name}' to {labPlayer.Nickname}");
                     new SummonedCustomItem(customItem, labPlayer);
+                    return false;
+                }
+                else if (Utilities.TryGetCustomItemByName(itemName, out CustomItem namedCustomItem))
+                {
+                    LogManager.Debug($"Giving UCI custom item '{namedCustomItem.Name}' to {labPlayer.Nickname}");
+                    new SummonedCustomItem(namedCustomItem, labPlayer);
                     return false;
                 }
 

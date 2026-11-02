@@ -50,7 +50,7 @@ namespace UncomplicatedCustomItems.API.Features
 
         public bool TryGetModule<T>(out T? module) where T : CustomModuleBase
         {
-            module = CustomModules.OfType<T>().FirstOrDefault();
+            module = CustomModules.Keys.OfType<T>().FirstOrDefault();
             return module != null;
         }
 
@@ -81,8 +81,10 @@ namespace UncomplicatedCustomItems.API.Features
         public static uint GetFirstFreeId(uint from = 0)
         {
             for (uint i = from; i < uint.MaxValue; i++)
-                if (!CustomItems.ContainsKey(i))
+            {
+                if (!CustomItems.ContainsKey(i) && !UnregisteredCustomItems.ContainsKey(i) && !CustomItemAPI.APICustomItem.CustomItems.ContainsKey(i))
                     return i;
+            }
 
             return 0;
         }

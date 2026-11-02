@@ -24,23 +24,23 @@ namespace UncomplicatedCustomItems.Commands.Admin
 
         public override bool Execute(ArraySegment<string> args, ICommandSender sender, out string response)
         {
-            if (args.Count == 0)
+            if (args.Count == 0 || !ushort.TryParse(args.At(0), out ushort serial))
             {
                 response = $"usage: <Item Serial>";
                 return false;
             }
-            if (Utilities.TryGetSummonedCustomItem(ushort.Parse(args.At(0)), out SummonedCustomItem? customItem) && customItem != null)
+            if (Utilities.TryGetSummonedCustomItem(serial, out SummonedCustomItem? customItem) && customItem != null)
             {
                 response = $"\nData for {customItem.CustomItem.Name} - Serial {customItem.Serial}:\n[\U0001F4C1] Position: {customItem.Pickup?.Position}\n[\U0001F4CC] Relative Position Inside Room: {customItem.Pickup?.Room?.LocalPosition(customItem.Pickup.Position)}\n[\U0001F4C4] Room: {customItem.Pickup?.Room?.Name}";
                 return true;
             }
-            if (SummonedAPICustomItem.TryGet(ushort.Parse(args.At(0)), out var baseCustomItem) && baseCustomItem != null)
+            if (SummonedAPICustomItem.TryGet(serial, out var baseCustomItem) && baseCustomItem != null)
             {
                 response = $"\nData for {baseCustomItem.CustomItem?.Name} - Serial {baseCustomItem.Serial}:\n[\U0001F4C1] Position: {baseCustomItem.Pickup?.Position}\n[\U0001F4CC] Relative Position Inside Room: {baseCustomItem.Pickup?.Room?.LocalPosition(baseCustomItem.Pickup?.Position ?? Vector3.zero)}\n[\U0001F4C4] Room: {baseCustomItem.Pickup?.Room?.Name}";
                 return true;
             }
 
-            response = $"{ushort.Parse(args.At(0))} is not a custom item serial.";
+            response = $"{serial} is not a custom item serial.";
             return false;
         }
     }

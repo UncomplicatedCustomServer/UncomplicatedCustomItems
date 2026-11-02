@@ -23,6 +23,10 @@ namespace UncomplicatedCustomItems.API.Features.Manager
     {
         private FileSystemWatcher? DirWatcher { get; set; }
         private FileSystemWatcher? PortWatcher { get; set; }
+        private FileSystemWatcher? ActionsWatcher { get; set; }
+
+        private readonly Dictionary<string, uint> _itemFiles = new(StringComparer.OrdinalIgnoreCase);
+        private readonly Dictionary<string, uint> _actionFiles = new(StringComparer.OrdinalIgnoreCase);
 
         public static readonly List<YAMLCustomItem> _examples =
         [
@@ -541,34 +545,82 @@ namespace UncomplicatedCustomItems.API.Features.Manager
 
         public void SetupWatcher()
         {
-            DirWatcher = new FileSystemWatcher(Dir)
-            {
-                NotifyFilter = NotifyFilters.LastWrite | NotifyFilters.FileName,
-                EnableRaisingEvents = true
-            };
+            KillWatcher();
 
-            DirWatcher.Changed += OnChanged;
-
-            PortWatcher = new FileSystemWatcher(Path.Combine(Dir, Server.Port.ToString()))
+            if (Directory.Exists(Dir))
             {
-                NotifyFilter = NotifyFilters.LastWrite | NotifyFilters.FileName,
-                EnableRaisingEvents = true
-            };
-            
-            PortWatcher.Changed += OnChanged;
+                DirWatcher = new FileSystemWatcher(Dir)
+                {
+                    NotifyFilter = NotifyFilters.LastWrite | NotifyFilters.FileName | NotifyFilters.CreationTime,
+                    EnableRaisingEvents = true
+                };
+
+                DirWatcher.Changed += OnChanged;
+                DirWatcher.Created += OnChanged;
+                DirWatcher.Renamed += OnChanged;
+                DirWatcher.Deleted += OnDeleted;
+            }
+
+            string portDir = Path.Combine(Dir, Server.Port.ToString());
+            if (Directory.Exists(portDir))
+            {
+                PortWatcher = new FileSystemWatcher(portDir)
+                {
+                    NotifyFilter = NotifyFilters.LastWrite | NotifyFilters.FileName | NotifyFilters.CreationTime,
+                    EnableRaisingEvents = true
+                };
+
+                PortWatcher.Changed += OnChanged;
+                PortWatcher.Created += OnChanged;
+                PortWatcher.Renamed += OnChanged;
+                PortWatcher.Deleted += OnDeleted;
+            }
+
+            string actionsDir = Path.Combine(Dir, "Actions");
+            if (Directory.Exists(actionsDir))
+            {
+                ActionsWatcher = new FileSystemWatcher(actionsDir)
+                {
+                    NotifyFilter = NotifyFilters.LastWrite | NotifyFilters.FileName | NotifyFilters.CreationTime,
+                    EnableRaisingEvents = true
+                };
+
+                ActionsWatcher.Changed += OnChanged;
+                ActionsWatcher.Created += OnChanged;
+                ActionsWatcher.Renamed += OnChanged;
+                ActionsWatcher.Deleted += OnDeleted;
+            }
         }
 
         public void KillWatcher()
         {
-            PortWatcher?.Dispose();
-            DirWatcher?.Dispose();
+            if (PortWatcher != null)
+            {
+                PortWatcher.EnableRaisingEvents = false;
+                PortWatcher.Dispose();
+                PortWatcher = null;
+            }
+
+            if (DirWatcher != null)
+            {
+                DirWatcher.EnableRaisingEvents = false;
+                DirWatcher.Dispose();
+                DirWatcher = null;
+            }
+
+            if (ActionsWatcher != null)
+            {
+                ActionsWatcher.EnableRaisingEvents = false;
+                ActionsWatcher.Dispose();
+                ActionsWatcher = null;
+            }
         }
 
         private void OnChanged(object sender, FileSystemEventArgs ev)
         {
             try
             {
-                if (!File.Exists(ev.FullPath) || (!ev.FullPath.EndsWith(".yml", StringComparison.OrdinalIgnoreCase) && !ev.FullPath.EndsWith(".yaml", StringComparison.OrdinalIgnoreCase)))
+                if (!File.Exists(ev.FullPath) || !IsYamlFile(ev.FullPath))
                     return;
 
                 using FileStream stream = new(ev.FullPath, FileMode.Open, FileAccess.Read, FileShare.ReadWrite, 4096, true);
@@ -577,6 +629,41 @@ namespace UncomplicatedCustomItems.API.Features.Manager
                         
                 if (string.IsNullOrWhiteSpace(fileContent))
                     return;
+
+                string filePath = Path.GetFullPath(ev.FullPath);
+                string? oldPath = ev is RenamedEventArgs renamed ? Path.GetFullPath(renamed.OldFullPath) : null;
+
+                if (IsActionFile(fileContent))
+                {
+                    YAMLCustomAction? action = YamlConfigParser.Deserializer.Deserialize<YAMLCustomAction>(fileContent);
+                    if (action == null)
+                    {
+                        LogManager.Warn($"Could not deserialize {ev.FullPath}");
+                        return;
+                    }
+
+                    MainThreadDispatcher.Dispatch(() =>
+                    {
+                        uint? previousMappedId = null;
+                        if (_actionFiles.TryGetValue(filePath, out uint mappedId))
+                            previousMappedId = mappedId;
+
+                        if (oldPath != null && _actionFiles.TryGetValue(oldPath, out uint oldMappedId))
+                        {
+                            previousMappedId ??= oldMappedId;
+                            _actionFiles.Remove(oldPath);
+                        }
+
+                        if (previousMappedId.HasValue && previousMappedId.Value != action.Id)
+                            CustomAction.Unregister(previousMappedId.Value);
+
+                        CustomAction registeredAction = YAMLCaster.Converter(action);
+                        CustomAction.Register(registeredAction);
+                        _actionFiles[filePath] = registeredAction.Id;
+                        LogManager.Info($"Reloaded action {action.Name}");
+                    });
+                    return;
+                }
 
                 YAMLCustomItem yamlitem = YamlConfigParser.Deserializer.Deserialize<YAMLCustomItem>(fileContent);
                 if (yamlitem == null)
@@ -587,27 +674,26 @@ namespace UncomplicatedCustomItems.API.Features.Manager
 
                 MainThreadDispatcher.Dispatch(() =>
                 {
-                    List<Vector3> pickuppos = [];
-                    List<Player> owners = [];
+                    uint? previousMappedId = null;
+                    if (_itemFiles.TryGetValue(filePath, out uint mappedId))
+                        previousMappedId = mappedId;
 
-                    if (Utilities.TryGetCustomItem(yamlitem.Id, out CustomItem item))
+                    if (oldPath != null && _itemFiles.TryGetValue(oldPath, out uint oldMappedId))
                     {
-                        foreach (SummonedCustomItem summoned in SummonedCustomItem.List.Where(i => i.CustomItem?.Id == item.Id).ToArray())
-                        {
-                            if (summoned.IsPickup && summoned.Pickup != null)
-                            {
-                                pickuppos.Add(summoned.Pickup.Position);
-                                summoned.Destroy();
-                            }
-                            else if (summoned.Owner != null)
-                            {
-                                owners.Add(summoned.Owner);
-                                summoned.Destroy();
-                            }
-                        }
+                        previousMappedId ??= oldMappedId;
+                        _itemFiles.Remove(oldPath);
+                    }
+
+                    CustomItem replacement;
+                    if (previousMappedId.HasValue &&
+                        Utilities.TryGetCustomItem(previousMappedId.Value, out CustomItem item) && item != null)
+                    {
+                        List<Vector3> pickuppos = [];
+                        List<Player> owners = [];
+                        DestroyInstancesOf(item, pickuppos, owners);
 
                         CustomItem.Unregister(item);
-                        CustomItem replacement = YAMLCaster.Converter(yamlitem);
+                        replacement = YAMLCaster.Converter(yamlitem);
                         CustomItem.Register(replacement);
                         foreach (Vector3 pos in pickuppos)
                         {
@@ -623,9 +709,12 @@ namespace UncomplicatedCustomItems.API.Features.Manager
                     }
                     else
                     {
-                        CustomItem.Register(YAMLCaster.Converter(yamlitem));
+                        replacement = YAMLCaster.Converter(yamlitem);
+                        CustomItem.Register(replacement);
                         LogManager.Info($"Registered new item {yamlitem.Name}");
                     }
+
+                    _itemFiles[filePath] = replacement.Id;
                 });
             }
             catch (Exception ex)
@@ -633,6 +722,53 @@ namespace UncomplicatedCustomItems.API.Features.Manager
                 LogManager.Error($"Failed to process file change for {ev.Name}: {ex.Message}");
             }
         }
+
+        private void OnDeleted(object sender, FileSystemEventArgs ev)
+        {
+            if (!IsYamlFile(ev.FullPath))
+                return;
+
+            string filePath = Path.GetFullPath(ev.FullPath);
+
+            MainThreadDispatcher.Dispatch(() =>
+            {
+                if (_itemFiles.TryGetValue(filePath, out uint itemId))
+                {
+                    _itemFiles.Remove(filePath);
+                    DestroyInstancesOf(Utilities.TryGetCustomItem(itemId, out CustomItem item) ? item : null);
+                    CustomItem.Unregister(itemId);
+                    LogManager.Info($"Unregistered item {itemId} because its file was deleted");
+                }
+
+                if (_actionFiles.TryGetValue(filePath, out uint actionId))
+                {
+                    _actionFiles.Remove(filePath);
+                    CustomAction.Unregister(actionId);
+                    LogManager.Info($"Unregistered action {actionId} because its file was deleted");
+                }
+            });
+        }
+
+        private static void DestroyInstancesOf(CustomItem? item, List<Vector3>? pickups = null, List<Player>? owners = null)
+        {
+            if (item == null)
+                return;
+
+            foreach (SummonedCustomItem summoned in SummonedCustomItem.List.Where(i => i.CustomItem?.Id == item.Id).ToArray())
+            {
+                if (summoned.IsPickup && summoned.Pickup != null)
+                {
+                    pickups?.Add(summoned.Pickup.Position);
+                }
+                else if (summoned.Owner != null)
+                    owners?.Add(summoned.Owner);
+
+                summoned.Destroy();
+            }
+        }
+
+        private static bool IsYamlFile(string path) =>
+            path.EndsWith(".yml", StringComparison.OrdinalIgnoreCase) || path.EndsWith(".yaml", StringComparison.OrdinalIgnoreCase);
 
         public async Task LoadAllAsync(string localDir = "")
         {
@@ -652,8 +788,10 @@ namespace UncomplicatedCustomItems.API.Features.Manager
                         if (IsActionFile(fileContent))
                         {
                             YAMLCustomAction action = YamlConfigParser.Deserializer.Deserialize<YAMLCustomAction>(fileContent);
-                            CustomAction.Register(YAMLCaster.Converter(action));
-                            LogManager.Debug($"Registering action {action.Id} [{action.Name}] from {filepath}");
+                            CustomAction registeredAction = YAMLCaster.Converter(action);
+                            CustomAction.Register(registeredAction);
+                            _actionFiles[Path.GetFullPath(filepath)] = registeredAction.Id;
+                            LogManager.Debug($"Registering action {registeredAction.Id} [{registeredAction.Name}] from {filepath}");
                         }
                         else
                         {
@@ -666,8 +804,10 @@ namespace UncomplicatedCustomItems.API.Features.Manager
                                 }
 
                                 YAMLCustomItem item = YamlConfigParser.Deserializer.Deserialize<YAMLCustomItem>(fileContent);
-                                CustomItem.Register(YAMLCaster.Converter(item));
-                                LogManager.Debug($"Registering item {item.Id} [{item.Name}] from {filepath}");
+                                CustomItem registeredItem = YAMLCaster.Converter(item);
+                                CustomItem.Register(registeredItem);
+                                _itemFiles[Path.GetFullPath(filepath)] = registeredItem.Id;
+                                LogManager.Debug($"Registering item {registeredItem.Id} [{registeredItem.Name}] from {filepath}");
                             }
                             catch (YamlException yamlEx)
                             {

@@ -43,7 +43,7 @@ namespace UncomplicatedCustomItems.HarmonyElements.Patches
                     if (customItemRoom is null)
                         continue;
 
-                    if (UnityEngine.Random.Range(0f, 101f) > data.Chance)
+                    if (UnityEngine.Random.Range(0f, 100f) >= data.Chance)
                         continue;
 
                     if (customItemRoom.Name != lockerRoom.Name)

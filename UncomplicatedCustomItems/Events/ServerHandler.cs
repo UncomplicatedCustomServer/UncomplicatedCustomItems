@@ -10,6 +10,7 @@ using UncomplicatedCustomItems.API.Features.SpecificData;
 using UnityEngine;
 using ServerEvent = LabApi.Events.Handlers.ServerEvents;
 using UncomplicatedCustomItems.API.Features.Networking;
+using LabApi.Features.Wrappers;
 
 namespace UncomplicatedCustomItems.Events
 {
@@ -46,6 +47,13 @@ namespace UncomplicatedCustomItems.Events
             PlayerHandler._toolGunPrimitives.Clear();
             PlayerHandler.Appearance.Clear();
             PlayerHandler._humeShieldRegenCoroutine.Clear();
+
+            foreach (LightSourceToy light in PlayerHandler.ActiveLights.Values)
+            {
+                if (light != null && !light.IsDestroyed)
+                    light.Destroy();
+            }
+
             PlayerHandler.ActiveLights.Clear();
             PlayerExtensions.PlayerKills.Clear();
             PlayerHandler.CustomScp268Effects.Clear();

@@ -53,6 +53,17 @@ namespace UncomplicatedCustomItems.API.CustomModuleAPI.CustomModules
             PlayerEvents.ShootingWeapon -= Run;
         }
 
+        public override void OnDestroyed()
+        {
+            if (CooldownHandle.IsRunning)
+                Timing.KillCoroutines(CooldownHandle);
+
+            if (ForceFireHandle.IsRunning)
+                Timing.KillCoroutines(ForceFireHandle);
+
+            base.OnDestroyed();
+        }
+
         public IEnumerator<float> ResetCooldownCoroutine()
         {
             yield return Timing.WaitForSeconds(CoolDown);

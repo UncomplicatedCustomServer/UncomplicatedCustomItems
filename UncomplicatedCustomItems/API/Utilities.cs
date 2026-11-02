@@ -10,6 +10,7 @@ using MapGeneration;
 using System;
 using UncomplicatedCustomItems.API.Enums;
 using UncomplicatedCustomItems.Events.Arguments.CustomItemEvents;
+using UncomplicatedCustomItems.API.Features.CustomItemAPI;
 
 namespace UncomplicatedCustomItems.API
 {
@@ -26,21 +27,26 @@ namespace UncomplicatedCustomItems.API
         /// <returns><see cref="bool"/> <see langword="false"/> if there's any problem. Every error will be outputted with <paramref name="error"/></returns>
         public static bool CustomItemValidator(CustomItem item, out string error)
         {
-            if (CustomItem.CustomItems.ContainsKey(item.Id))
+            if (CustomItem.CustomItems.ContainsKey(item.Id) || CustomItem.UnregisteredCustomItems.ContainsKey(item.Id) || APICustomItem.CustomItems.ContainsKey(item.Id))
             {
                 uint OldId = item.Id;
                 uint NewId = CustomItem.GetFirstFreeId(1);
                 item.Id = NewId;
-                LogManager.Warn($"{item.Name} - {OldId} ID is already used asigning new ID...\n{item.Name} new ID is {NewId}");
-                CustomItem.Register(item);
+                LogManager.Warn($"{item.Name} - {OldId} ID is already used, assigning new ID...\n{item.Name} new ID is {NewId}");
+            }
+
+            if (item.CustomData is null)
+            {
+                error = $"The CustomItem '{item.Name}' has no CustomData. The CustomData formatting is incorrect. \n Please follow the format found here: {GetWikiPage(item)}";
+                return false;
             }
 
             switch (item.CustomItemType)
             {
                 case CustomItemType.Item:
-                    if (item.CustomData is null)
+                    if (item.CustomData is not ItemData)
                     {
-                        error = $"The item has been flagged as 'Item' but the CustomData class is not 'Data', found '{item.CustomData?.GetType().Name}' The CustomData formatting is incorrect. \n Please follow the format found here: {GetWikiPage(item)}";
+                        error = $"The item has been flagged as 'Item' but the CustomData class is not 'ItemData', found '{item.CustomData.GetType().Name}' The CustomData formatting is incorrect. \n Please follow the format found here: {GetWikiPage(item)}";
                         return false;
                     }
 
@@ -265,13 +271,12 @@ namespace UncomplicatedCustomItems.API
 
         internal static bool CustomActionValidator(CustomAction action, out string error)
         {
-            if (CustomAction.CustomActions.ContainsKey(action.Id))
+            if (CustomAction.CustomActions.ContainsKey(action.Id) || CustomAction.UnregisteredCustomActions.ContainsKey(action.Id))
             {
                 uint OldId = action.Id;
                 uint NewId = CustomAction.GetFirstFreeId(1);
                 action.Id = NewId;
-                LogManager.Warn($"{action.Name} - {OldId} ID is already used asigning new ID...\n{action.Name} new ID is {NewId}");
-                CustomAction.Register(action);
+                LogManager.Warn($"{action.Name} - {OldId} ID is already used, assigning new ID...\n{action.Name} new ID is {NewId}");
             }
 
             error = "";
@@ -395,7 +400,7 @@ namespace UncomplicatedCustomItems.API
             {
                 if (!ignoreChance)
                 {
-                    float roll = UnityEngine.Random.Range(0f, 101f);
+                    float roll = UnityEngine.Random.Range(0f, 100f);
                     if (roll >= spawn.Chance)
                         continue;
                 }
@@ -405,57 +410,72 @@ namespace UncomplicatedCustomItems.API
                 if (!args.IsAllowed)
                     continue;
 
+                bool summoned = false;
                 if (spawn.Coords != Vector3.zero)
                 {
-                    SpawnAtCoordinate(customItem, spawn);
-                    continue;
+                    summoned = SpawnAtCoordinate(customItem, spawn);
                 }
-
-                if (spawn.DynamicSpawn.Count > 0)
+                else if (spawn.DynamicSpawn.Count > 0)
                 {
-                    HandleDynamicSpawn(customItem, spawn);
-                    continue;
+                    summoned = HandleDynamicSpawn(customItem, spawn);
                 }
+                else if (spawn.Zones.Count > 0)
+                    summoned = HandleZoneSpawn(customItem, spawn);
 
-                if (spawn.Zones.Count > 0)
-                    HandleZoneSpawn(customItem, spawn);
-
-                Events.Handlers.CustomItemEvents.OnSummonedCustomItem(new(customItem));
+                if (summoned)
+                    Events.Handlers.CustomItemEvents.OnSummonedCustomItem(new(customItem));
             }
         }
 
-        private static void SpawnAtCoordinate(CustomItem customItem, SpawnData spawn)
+        private static bool SpawnAtCoordinate(CustomItem customItem, SpawnData spawn)
         {
             if (spawn.Rotation != Vector3.zero)
             {
-                spawn.Rotation.Normalize();
-                Quaternion rotation = Quaternion.Euler(spawn.Rotation);
-                new SummonedCustomItem(customItem, spawn.Coords, rotation);
+                new SummonedCustomItem(customItem, spawn.Coords, Quaternion.Euler(spawn.Rotation));
             }
             else
                 new SummonedCustomItem(customItem, spawn.Coords);
+
+            return true;
         }
 
-        private static void HandleDynamicSpawn(CustomItem customItem, SpawnData spawn)
+        private static bool HandleDynamicSpawn(CustomItem customItem, SpawnData spawn)
         {
+            bool summoned = false;
             foreach (DynamicSpawn dynamicSpawn in spawn.DynamicSpawn)
             {
-                Room room = GetRoomFromName(dynamicSpawn.Room);
+                Room? room = GetRoomFromName(dynamicSpawn.Room);
                 if (room == null)
+                {
+                    LogManager.Warn($"Could not find room '{dynamicSpawn.Room}' for {customItem.Name} - {customItem.Id}");
                     continue;
+                }
 
                 LogManager.Debug($"Got room {room.Name} from DynamicSpawn {customItem.Name} - {customItem.Id}");
-                spawn.Rotation.Normalize();
-                Quaternion rotation = Quaternion.Euler(spawn.Rotation);
 
-                Vector3 spawnPosition = GetDynamicSpawnPosition(room, dynamicSpawn, spawn, customItem);
+                if (spawn.ReplaceExistingPickup)
+                {
+                    Pickup? targetPickup = FindTargetPickupInRoom(room, spawn, customItem);
+                    if (targetPickup != null)
+                    {
+                        new SummonedCustomItem(customItem, targetPickup);
+                        summoned = true;
+                        continue;
+                    }
+                }
+
+                Vector3 spawnPosition = room.WorldPosition(dynamicSpawn.Coords);
                 if (spawn.Rotation != Vector3.zero)
                 {
-                    new SummonedCustomItem(customItem, spawnPosition, rotation);
+                    new SummonedCustomItem(customItem, spawnPosition, Quaternion.Euler(spawn.Rotation));
                 }
                 else
                     new SummonedCustomItem(customItem, spawnPosition);
+
+                summoned = true;
             }
+
+            return summoned;
         }
 
         internal static Room GetRoomFromName(string room)
@@ -466,24 +486,7 @@ namespace UncomplicatedCustomItems.API
             return Room.List.GetByGameObjectName(room);
         }
 
-        private static Vector3 GetDynamicSpawnPosition(Room room, DynamicSpawn dynamicSpawn, SpawnData spawn, CustomItem customItem)
-        {
-            if (spawn.ReplaceExistingPickup)
-            {
-                Pickup? targetPickup = FindTargetPickupInRoom(room, spawn, customItem);
-                if (targetPickup != null)
-                {
-                    new SummonedCustomItem(customItem, targetPickup);
-                    return Vector3.zero;
-                }
-            }
-            else
-                return room.WorldPosition(dynamicSpawn.Coords);
-
-            return room.Position;
-        }
-
-        private static void HandleZoneSpawn(CustomItem customItem, SpawnData spawn)
+        private static bool HandleZoneSpawn(CustomItem customItem, SpawnData spawn)
         {
             FacilityZone zone = spawn.Zones.RandomItem();
 
@@ -493,12 +496,25 @@ namespace UncomplicatedCustomItems.API
                 if (targetPickup != null)
                 {
                     new SummonedCustomItem(customItem, targetPickup);
-                    return;
+                    return true;
                 }
             }
 
-            Room randomRoom = Room.List.Where(room => room.Zone == zone).ToList().RandomItem();
-            new SummonedCustomItem(customItem, randomRoom.Position);
+            Room? randomRoom = Room.List.Where(room => room != null && room.Zone == zone).ToList().RandomItem();
+            if (randomRoom == null)
+            {
+                LogManager.Warn($"Could not find a room in zone '{zone}' for {customItem.Name} - {customItem.Id}");
+                return false;
+            }
+
+            if (spawn.Rotation != Vector3.zero)
+            {
+                new SummonedCustomItem(customItem, randomRoom.Position, Quaternion.Euler(spawn.Rotation));
+            }
+            else
+                new SummonedCustomItem(customItem, randomRoom.Position);
+
+            return true;
         }
 
         private static Pickup? FindTargetPickupInRoom(Room room, SpawnData spawn, CustomItem customItem)

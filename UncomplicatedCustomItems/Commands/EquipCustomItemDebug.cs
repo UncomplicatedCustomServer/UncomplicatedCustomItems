@@ -14,7 +14,7 @@ namespace UncomplicatedCustomItems.Commands
 
         public override string VisibleArgs { get; } = string.Empty;
 
-        public override int RequiredArgsCount { get; } = 0;
+        public override int RequiredArgsCount { get; } = 2;
 
         public override string RequiredPermission { get; } = "uci.equipcustomitem";
 
@@ -28,17 +28,26 @@ namespace UncomplicatedCustomItems.Commands
                 return false;
             }
 
-            Player? player = Player.Get(int.Parse(arguments.At(0)));
-            if (player != null)
+            if (!int.TryParse(arguments.At(0), out int playerId) || !uint.TryParse(arguments.At(1), out uint itemId))
             {
-                foreach (Item item in player.Items)
-                {
-                    if (Utilities.TryGetSummonedCustomItem(item.Serial, out var customItem) && customItem?.CustomItem.Id == uint.Parse(arguments.At(1)))
-                        player.CurrentItem = item;
-                }
+                response = "Invalid player or item Id.";
+                return false;
             }
 
-            response = "Agh";
+            Player? player = Player.Get(playerId);
+            if (player == null)
+            {
+                response = "Player not found!";
+                return false;
+            }
+
+            foreach (Item item in player.Items)
+            {
+                if (Utilities.TryGetSummonedCustomItem(item.Serial, out var customItem) && customItem?.CustomItem.Id == itemId)
+                    player.CurrentItem = item;
+            }
+
+            response = $"Equipped custom item {itemId} on {player.Nickname}.";
             return true;
         }
     }

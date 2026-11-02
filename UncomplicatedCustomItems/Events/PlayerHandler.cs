@@ -436,52 +436,41 @@ namespace UncomplicatedCustomItems.Events
                 if (idx < 0 || idx >= bag.Candies.Count)
                     return;
 
-                List<CustomItem> candies = CustomItem.CustomItems.Values.Where(c => c.CustomData is CandyData candyData && c.Spawn != null && c.Spawn.DoSpawn).ToList();
+                List<CustomItem> candies = CustomItem.CustomItems.Values.Where(c => c.CustomData is CandyData).ToList();
                 if (candies.Count == 0)
                     return;
 
-                if (candies.RandomItem() is CustomItem item)
+                CustomItem? item = candies.FirstOrDefault(c => c.CustomData is CandyData candyData && candyData.CandyType == bag.Candies[idx]);
+                if (item?.CustomData is not CandyData data)
+                    return;
+
+                bool tracked = CandyIdx.Any(i => i.Item1 == item && i.Item2 == bag.ItemSerial && i.Item3 == idx);
+                if (!tracked)
                 {
-                    if (CandyIdx.Any(i => i.Item2 == bag.ItemSerial))
-                    {
-                        if (item.CustomData is CandyData data && bag.Candies[idx] == data.CandyType)
-                        {
-                            if (data.DestroyOnUse)
-                            {
-                                bag.TryRemove(idx);
-                                CandyIdx.Remove((item, bag.ItemSerial, idx));
-                            }
+                    if (UnityEngine.Random.Range(0f, 100f) >= data.Chance)
+                        return;
 
-                            if (!data.ApplyEffects)
-                            {
-                                ev.IsAllowed = false;
-                                ev.ContinueProcess = false;
-                                bag.OnUsingCancelled();
-                                ev.Player.Connection?.Send(new StatusMessage(StatusType.Cancel, bag.ItemSerial), 0);
-                            }
-
-                            ev.Player.SendHint(data.EatingMessage, data.EatingMessageDuration);
-                        }
-                    }
-                    else if (item.CustomData is CandyData data && UnityEngine.Random.Range(0f, 100f) < data.Chance && bag.Candies[idx] == data.CandyType)
-                    {
-                        if (!data.ApplyEffects)
-                        {
-                            ev.IsAllowed = false;
-                            ev.ContinueProcess = false;
-                            bag.OnUsingCancelled();
-                            ev.Player.Connection?.Send(new StatusMessage(StatusType.Cancel, bag.ItemSerial), 0);
-                        }
-
-                        if (!data.DestroyOnUse)
-                            CandyIdx.Add((item, bag.ItemSerial, idx));
-
-                        if (data.DestroyOnUse)
-                            bag.TryRemove(idx);
-
-                        ev.Player.SendHint(data.EatingMessage, data.EatingMessageDuration);
-                    }
+                    if (!data.DestroyOnUse)
+                        CandyIdx.Add((item, bag.ItemSerial, idx));
                 }
+
+                if (!data.ApplyEffects)
+                {
+                    if (data.DestroyOnUse)
+                    {
+                        bag.TryRemove(idx);
+                        CandyIdx.RemoveAll(i => i.Item2 == bag.ItemSerial && i.Item3 >= idx);
+                    }
+
+                    ev.IsAllowed = false;
+                    ev.ContinueProcess = false;
+                    bag.OnUsingCancelled();
+                    ev.Player.Connection?.Send(new StatusMessage(StatusType.Cancel, bag.ItemSerial), 0);
+                }
+                else
+                    CandyIdx.RemoveAll(i => i.Item2 == bag.ItemSerial && i.Item3 >= idx);
+
+                ev.Player.SendHint(data.EatingMessage, data.EatingMessageDuration);
             }
         }
 
@@ -701,7 +690,10 @@ namespace UncomplicatedCustomItems.Events
                     player.HumeShieldRegenRate = regenRate;
 
                 if (player.CurrentItem == null || player.CurrentItem.Serial != customItem.Serial)
+                {
+                    player.HumeShieldRegenRate = 0f;
                     yield break;
+                }
 
                 yield return Timing.WaitForOneFrame;
             }
@@ -772,10 +764,13 @@ namespace UncomplicatedCustomItems.Events
 
         public static void OnHurting(PlayerHurtingEventArgs ev)
         {
-            if (ev.Attacker == null || ev.Player == null || ev.Attacker.CurrentItem == null)
+            if (ev.Player == null)
                 return;
 
             _damageTimes[ev.Player] = NowMs();
+
+            if (ev.Attacker == null || ev.Attacker.CurrentItem == null)
+                return;
 
             if (SummonedAPICustomItem.TryGet(ev.Attacker.CurrentItem.Serial, out var summonedItem) && summonedItem != null && summonedItem.CustomItem is CustomWeapon customWeapon)
             {
@@ -1077,7 +1072,7 @@ namespace UncomplicatedCustomItems.Events
                     customItem.Light.Intensity = data.Intensity;
                     customItem.Toggled = true;
                 }
-                else if (customItem.Toggled && customItem.Light?.Intensity >= 1)
+                else if (customItem.Toggled && customItem.Light != null)
                 {
                     ev.IsAllowed = false;
                     ev.LightItem.IsEmitting = false;
@@ -1210,13 +1205,15 @@ namespace UncomplicatedCustomItems.Events
                 return;
 
             CustomScp268Effects.Remove(ev.Player);
-#if EXILED
+            _damageTimes.Remove(ev.Player);
             if (Appearance.ContainsKey(ev.Player.PlayerId))
             {
                 LogManager.Debug($"{nameof(OnLeft)}: Removing {ev.Player.PlayerId} from appearance dictionary");
                 Appearance.Remove(ev.Player.PlayerId);
             }
-#endif
+
+            Disguise.Appearance.Remove(ev.Player.PlayerId);
+
             if (_capybaras.ContainsKey(ev.Player.PlayerId))
                 _capybaras.Remove(ev.Player.PlayerId);
 

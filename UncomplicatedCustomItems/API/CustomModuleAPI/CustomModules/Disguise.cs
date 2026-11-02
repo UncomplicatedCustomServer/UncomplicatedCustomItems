@@ -28,6 +28,9 @@ namespace UncomplicatedCustomItems.API.CustomModuleAPI.CustomModules
             switch (eventArgs)
             {
                 case PlayerHurtEventArgs playerHurt when RevealWhenDamaged:
+                    if (playerHurt.Player == null || !Utilities.TryGetSummonedCustomItem(playerHurt.Player.CurrentItem?.Serial ?? 0, out var hurtItem) || hurtItem?.CustomItem != CustomItem)
+                        break;
+
 #if EXILED
                     Exiled.API.Features.Player player = Exiled.API.Features.Player.Get(playerHurt.Player);
                     Exiled.API.Extensions.MirrorExtensions.ChangeAppearance(player, player.Role);
@@ -82,16 +85,18 @@ namespace UncomplicatedCustomItems.API.CustomModuleAPI.CustomModules
                     break;
 
                 case PlayerDyingEventArgs ev when HasFlagFast(Trigger, TriggerOn.OnDeath):
+                    if (ev.Attacker == null || !Utilities.TryGetSummonedCustomItem(ev.Attacker.CurrentItem?.Serial ?? 0, out var attackerItem) || attackerItem?.CustomItem != CustomItem)
+                        break;
+
 #if EXILED
                     Exiled.API.Features.Player explayer = Exiled.API.Features.Player.Get(ev.Attacker);
                     LogManager.Debug($"Changing {explayer.DisplayNickname} appearance to {ev.Player.Role}");
                     Exiled.API.Extensions.MirrorExtensions.ChangeAppearance(explayer, ev.Player.Role);
                     Appearance[explayer.Id] = ev.Player.Role;
 #else
-                    LogManager.Debug($"Changing {ev.Player.Nickname} appearance to {ev.Player.Role}");
-                    ev.Attacker?.DisguisePlayer(ev.Player.Role);
-                    if (ev.Attacker != null)
-                        Appearance[ev.Attacker.PlayerId] = ev.Player.Role;
+                    LogManager.Debug($"Changing {ev.Attacker.Nickname} appearance to {ev.Player.Role}");
+                    ev.Attacker.DisguisePlayer(ev.Player.Role);
+                    Appearance[ev.Attacker.PlayerId] = ev.Player.Role;
 #endif
                     break;
             }

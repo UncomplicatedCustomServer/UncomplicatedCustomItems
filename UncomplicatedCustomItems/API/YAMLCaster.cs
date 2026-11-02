@@ -45,7 +45,7 @@ namespace UncomplicatedCustomItems.API
         
         /// <summary>
         /// As YAML is a big shit, decode the serialized <see cref="Dictionary{string, object}"/> into a fullified class, giving the <paramref name="baseElement"/>
-        /// Missing properties will be set to their default values.
+        /// Missing or invalid properties will keep the default value of the class.
         /// </summary>
         /// <param name="baseElement"></param>
         /// <param name="data"></param>
@@ -62,7 +62,7 @@ namespace UncomplicatedCustomItems.API
                     {
                         if (value == null)
                         {
-                            SetDefaultValue(baseElement, property);
+                            LogManager.Debug($"{nameof(Decode)}: Property '{property.Name}' is null. Using the class default value.");
                             continue;
                         }
 
@@ -76,8 +76,7 @@ namespace UncomplicatedCustomItems.API
                             }
                             catch
                             {
-                                SetDefaultValue(baseElement, property);
-                                LogManager.Warn($"{nameof(Decode)}: Invalid enum value '{value}' for property '{property.Name}'. Using default value.");
+                                LogManager.Warn($"{nameof(Decode)}: Invalid enum value '{value}' for property '{property.Name}'. Using the class default value.");
                             }
                         }
                         else if (propType.IsPrimitive || propType == typeof(string) || propType == typeof(decimal))
@@ -93,14 +92,12 @@ namespace UncomplicatedCustomItems.API
                     }
                     catch (Exception ex)
                     {
-                        SetDefaultValue(baseElement, property);
-                        LogManager.Warn($"{nameof(Decode)}: Failed to convert value '{value}' for property '{property.Name}': {ex.Message}. Using default value.");
+                        LogManager.Warn($"{nameof(Decode)}: Failed to convert value '{value}' for property '{property.Name}': {ex.Message}. Using the class default value.");
                     }
                 }
                 else
                 {
-                    SetDefaultValue(baseElement, property);
-                    LogManager.Debug($"{nameof(Decode)}: Property '{property.Name}' missing from data. Using default value.");
+                    LogManager.Debug($"{nameof(Decode)}: Property '{property.Name}' missing from data. Using the class default value.");
                 }
             }
 
@@ -169,41 +166,6 @@ namespace UncomplicatedCustomItems.API
             catch
             {
                 return Convert.ChangeType(value, targetType);
-            }
-        }
-
-        /// <summary>
-        /// Sets a property to its default value based on the property type
-        /// </summary>
-        /// <param name="obj">The object instance</param>
-        /// <param name="property">The property to set</param>
-        private static void SetDefaultValue(object obj, PropertyInfo property)
-        {
-            try
-            {
-                if (property.GetCustomAttribute<YamlIgnoreAttribute>() != null)
-                    return;
-
-                if (property.PropertyType.IsValueType)
-                {
-                    object defaultValue = Activator.CreateInstance(property.PropertyType);
-                    property.SetValue(obj, defaultValue, null);
-                }
-                else if (property.PropertyType == typeof(string))
-                {
-                    property.SetValue(obj, string.Empty, null);                    
-                }
-                else if (property.PropertyType.IsGenericType && (property.PropertyType.GetGenericTypeDefinition() == typeof(List<>) || property.PropertyType.GetGenericTypeDefinition() == typeof(HashSet<>) || property.PropertyType.GetGenericTypeDefinition() == typeof(Dictionary<,>)))
-                {
-                    object defaultValue = Activator.CreateInstance(property.PropertyType);
-                    property.SetValue(obj, defaultValue, null);
-                }
-                else
-                    property.SetValue(obj, null, null);
-            }
-            catch (Exception ex)
-            {
-                LogManager.Error($"{nameof(YAMLCaster)}: Failed to set default value for property '{property.Name}': {ex.Message}");
             }
         }
 

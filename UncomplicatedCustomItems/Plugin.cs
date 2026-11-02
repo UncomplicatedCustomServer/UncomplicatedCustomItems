@@ -203,7 +203,16 @@ namespace UncomplicatedCustomItems
             CustomAction.List.Clear();
             CustomAction.UnregisteredCustomActions.Clear();
             CustomAction.UnregisteredList.Clear();
-            SummonedCustomItem.List.ForEach(sci => sci.Destroy());
+            SummonedCustomItem.List.ToList().ForEach(sci => sci.Destroy());
+            SummonedAPICustomItem.List.ToList().ForEach(saci => saci.Destroy());
+            SummonedAPICustomItem.Cleanup();
+
+            foreach (APICustomItem apiItem in APICustomItem.List.ToList())
+                APICustomItem.Unregister(apiItem);
+
+            APICustomItem.CustomItems.Clear();
+            ImportManager.Reset();
+
             ArgumentManager._actionHandlers.Clear();
             ArgumentManager._eventArgPropertyCache.Clear();
             BaseCommand.Subcommands.Clear();
@@ -223,6 +232,7 @@ namespace UncomplicatedCustomItems
             ScpHandler.Unregister();
             SSSHandler.Unregister();
             CreditsRequest.Unregister();
+            CustomModuleManager.Cleanup();
             FileConfig.KillWatcher();
 
             ServerEvent.WaitingForPlayers -= OnFinishedLoading;
@@ -269,9 +279,9 @@ namespace UncomplicatedCustomItems
 
         private IEnumerator<float> PatchWarningCoroutine()
         {
-            while (FailedToPatch)
+            if (FailedToPatch)
             {
-                LogManager.Warn($"Harmony patching failed! UCI will not behave correctly PLEASE report this to the developers!");
+                LogManager.Warn("Harmony patching failed! UCI will not behave correctly PLEASE report this to the developers!");
                 yield return Timing.WaitForSeconds(10f);
             }
         }

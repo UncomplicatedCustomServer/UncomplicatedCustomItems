@@ -70,18 +70,21 @@ namespace UncomplicatedCustomItems.API.Features.CustomItemAPI
                 return;
 
             int index = bag.SelectedCandyId;
-            if (index < 0 || index >= bag.Candies.Count)
+            if (index < 0 || index >= bag.Candies.Count || bag.Candies[index] != CandyType)
                 return;
 
-            List<APICustomItem> candies = List.Where(c => c is CustomCandy candyData && c.Spawn).ToList();
-            if (candies.IsEmpty())
+            CustomCandy? selected = List.OfType<CustomCandy>().FirstOrDefault(candy => candy.CandyType == bag.Candies[index]);
+            if (selected != this)
                 return;
 
-            if (candies.RandomItem() is CustomCandy data && UnityEngine.Random.Range(0f, 100f) < data.Chance && bag.Candies[index] == data.CandyType)
-            {
-                OnUsing(ev);
-                Timing.CallDelayed(Timing.WaitForOneFrame, () => OnUsed(ev));
-            }
+            if (UnityEngine.Random.Range(0f, 100f) >= Chance)
+                return;
+
+            if (!Candyidx.Any(i => i.Item2 == bag.ItemSerial && i.Item3 == index))
+                Candyidx.Add((this, bag.ItemSerial, index));
+
+            OnUsing(ev);
+            Timing.CallDelayed(Timing.WaitForOneFrame, () => OnUsed(ev));
         }
 
         private void InternalOnEffectsApplying(PlayerItemUsageEffectsApplyingEventArgs ev)
@@ -90,57 +93,33 @@ namespace UncomplicatedCustomItems.API.Features.CustomItemAPI
                 return;
 
             int index = bag.SelectedCandyId;
-            if (index < 0 || index >= bag.Candies.Count)
+            if (index < 0 || index >= bag.Candies.Count || bag.Candies[index] != CandyType)
                 return;
 
-            List<APICustomItem> candies = List.Where(c => c is CustomCandy && c.Spawn).ToList();
-            if (candies.IsEmpty())
+            bool tracked = Candyidx.Any(i => i.Item1 == this && i.Item2 == bag.ItemSerial && i.Item3 == index);
+            if (!tracked)
                 return;
 
-            if (Candyidx.Any(i => i.Item1 == this && i.Item2 == bag.ItemSerial && i.Item3 == index))
+            ev.Player.SendHint(EatingMessage, EatingMessageDuration);
+
+            if (!ApplyEffects)
             {
-                if (!ApplyEffects)
-                {
-                    InventorySystem.Items.Usables.UsableItemsController.GetHandler(ev.Player.ReferenceHub).CurrentUsable.Item?.OnUsingCancelled();
-                    ev.Player.Connection.Send(new InventorySystem.Items.Usables.StatusMessage(InventorySystem.Items.Usables.StatusMessage.StatusType.Cancel, bag.ItemSerial), 0);
-                    ev.IsAllowed = false;
-                    ev.ContinueProcess = false;
-                    return;
-                }
-
-                OnEffectsApplying(ev);
-                Timing.CallDelayed(Timing.WaitForOneFrame, () => OnEffectsApplied(ev));
-
                 if (DestroyOnUse)
                 {
                     bag.TryRemove(index);
-                    Candyidx.Remove((this, bag.ItemSerial, index));
+                    Candyidx.RemoveAll(i => i.Item2 == bag.ItemSerial && i.Item3 >= index);
                 }
 
-                ev.Player.SendHint(EatingMessage, EatingMessageDuration);
+                InventorySystem.Items.Usables.UsableItemsController.GetHandler(ev.Player.ReferenceHub).CurrentUsable.Item?.OnUsingCancelled();
+                ev.Player.Connection.Send(new InventorySystem.Items.Usables.StatusMessage(InventorySystem.Items.Usables.StatusMessage.StatusType.Cancel, bag.ItemSerial), 0);
+                ev.IsAllowed = false;
+                ev.ContinueProcess = false;
+                return;
             }
-            else if (candies.RandomItem() is CustomCandy data && UnityEngine.Random.Range(0f, 100f) < data.Chance && bag.Candies[index] == data.CandyType)
-            {
-                if (!ApplyEffects)
-                {
-                    InventorySystem.Items.Usables.UsableItemsController.GetHandler(ev.Player.ReferenceHub).CurrentUsable.Item?.OnUsingCancelled();
-                    ev.Player.Connection.Send(new InventorySystem.Items.Usables.StatusMessage(InventorySystem.Items.Usables.StatusMessage.StatusType.Cancel, bag.ItemSerial), 0);
-                    ev.IsAllowed = false;
-                    ev.ContinueProcess = false;
-                    return;
-                }
 
-                OnEffectsApplying(ev);
-                Timing.CallDelayed(Timing.WaitForOneFrame, () => OnEffectsApplied(ev));
-
-                if (!DestroyOnUse)
-                    Candyidx.Add((this, bag.ItemSerial, index));
-
-                if (data.DestroyOnUse)
-                    bag.TryRemove(index);
-
-                ev.Player.SendHint(data.EatingMessage, data.EatingMessageDuration);
-            }
+            OnEffectsApplying(ev);
+            Timing.CallDelayed(Timing.WaitForOneFrame, () => OnEffectsApplied(ev));
+            Candyidx.RemoveAll(i => i.Item2 == bag.ItemSerial && i.Item3 >= index);
         }
 
         /// <summary>

@@ -29,11 +29,11 @@ namespace UncomplicatedCustomItems.Commands.Admin
         {
             if (args.Count == 0)
             {
-                response = $"usage: <Item Serial>";
+                response = $"usage: <Item Id>";
                 return false;
             }
 
-            if (!ushort.TryParse(args.At(0), out ushort id) || !Utilities.TryGetCustomItem(id, out CustomItem customItem))
+            if (!uint.TryParse(args.At(0), out uint id) || !Utilities.TryGetCustomItem(id, out CustomItem customItem))
             {
                 response = $"CustomItem {args.At(0)} not found!";
                 return false;

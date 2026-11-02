@@ -7,6 +7,7 @@ using UncomplicatedCustomItems.API;
 using UncomplicatedCustomItems.API.Components;
 using UncomplicatedCustomItems.API.Enums;
 using UncomplicatedCustomItems.API.Extensions;
+using UncomplicatedCustomItems.API.Features;
 using UncomplicatedCustomItems.API.Features.CustomItemAPI;
 using UncomplicatedCustomItems.API.Features.Manager;
 using UncomplicatedCustomItems.API.Features.SpecificData;
@@ -110,7 +111,11 @@ namespace UncomplicatedCustomItems.HarmonyElements.Patches
                 if (thrownProjectile == null || throwableItem == null)
                     return;
 
-                if (Utilities.TryGetSummonedCustomItem(throwableItem.ItemSerial, out var summoned) && summoned != null)
+                Utilities.TryGetSummonedCustomItem(throwableItem.ItemSerial, out SummonedCustomItem? summoned);
+                if (summoned == null && thrownProjectile.Info.Serial != throwableItem.ItemSerial)
+                    Utilities.TryGetSummonedCustomItem(thrownProjectile.Info.Serial, out summoned);
+
+                if (summoned != null)
                 {
                     switch (summoned.CustomItem.CustomItemType)
                     {
@@ -126,7 +131,7 @@ namespace UncomplicatedCustomItems.HarmonyElements.Patches
                             exGrenade._doorDamageOverDistance.Multiply(exdata.DoorDamageMultiplier);
                             exGrenade._playerDamageOverDistance.Multiply(exdata.PlayerDamageMultiplier);
 
-                            if (exdata.ExplodeOnImpact)
+                            if (exdata.ExplodeOnImpact && exGrenade.gameObject.GetComponent<CollisionHandler>() == null)
                                 exGrenade.gameObject.AddComponent<CollisionHandler>().Init(exGrenade.gameObject, exGrenade);
 
                             break;
@@ -140,7 +145,7 @@ namespace UncomplicatedCustomItems.HarmonyElements.Patches
                             flash._additionalBlurDuration = flashdata.AdditionalBlindedEffect;
                             flash._surfaceZoneDistanceIntensifier = flashdata.SurfaceDistanceIntensifier;
 
-                            if (flashdata.ExplodeOnImpact)
+                            if (flashdata.ExplodeOnImpact && flash.gameObject.GetComponent<CollisionHandler>() == null)
                                 flash.gameObject.AddComponent<CollisionHandler>().Init(flash.gameObject, flash);
 
                             break;
@@ -151,7 +156,7 @@ namespace UncomplicatedCustomItems.HarmonyElements.Patches
 
                             scp018._friendlyFireTime = scp018data.FriendlyFireTime;
 
-                            if (scp018data.ExplodeOnImpact)
+                            if (scp018data.ExplodeOnImpact && scp018.gameObject.GetComponent<CollisionHandler>() == null)
                                 scp018.gameObject.AddComponent<CollisionHandler>().Init(scp018.gameObject, scp018);
 
                             break;
@@ -160,8 +165,15 @@ namespace UncomplicatedCustomItems.HarmonyElements.Patches
                             LogManager.Warn($"Unsupported ItemType {throwableItem.ItemTypeId} was thrown as a projectile");
                             break;
                     }
+
+                    return;
                 }
-                else if (SummonedAPICustomItem.TryGet(throwableItem.ItemSerial, out var api) && api != null)
+
+                SummonedAPICustomItem.TryGet(throwableItem.ItemSerial, out SummonedAPICustomItem? api);
+                if (api == null && thrownProjectile.Info.Serial != throwableItem.ItemSerial)
+                    SummonedAPICustomItem.TryGet(thrownProjectile.Info.Serial, out api);
+
+                if (api != null)
                 {
                     switch (api.CustomItem)
                     {
@@ -176,7 +188,7 @@ namespace UncomplicatedCustomItems.HarmonyElements.Patches
                             exGrenade._deafenedDuration = exdata.DeafenDuration;
                             exGrenade._doorDamageOverDistance.Multiply(exdata.DoorDamageMultiplier);
                             exGrenade._playerDamageOverDistance.Multiply(exdata.PlayerDamageMultiplier);
-                            if (exdata.ExplodeOnImpact)
+                            if (exdata.ExplodeOnImpact && exGrenade.gameObject.GetComponent<CollisionHandler>() == null)
                                 exGrenade.gameObject.AddComponent<CollisionHandler>().Init(exGrenade.gameObject, exGrenade);
 
                             break;
@@ -189,7 +201,7 @@ namespace UncomplicatedCustomItems.HarmonyElements.Patches
                             flash._minimalEffectDuration = flashdata.MinimalDurationEffect;
                             flash._additionalBlurDuration = flashdata.AdditionalBlindedEffect;
                             flash._surfaceZoneDistanceIntensifier = flashdata.SurfaceDistanceIntensifier;
-                            if (flashdata.ExplodeOnImpact)
+                            if (flashdata.ExplodeOnImpact && flash.gameObject.GetComponent<CollisionHandler>() == null)
                                 flash.gameObject.AddComponent<CollisionHandler>().Init(flash.gameObject, flash);
 
                             break;
@@ -200,7 +212,7 @@ namespace UncomplicatedCustomItems.HarmonyElements.Patches
 
                             scp018._friendlyFireTime = scp018data.FriendlyFireTime;
                             scp018._fuseTime = scp018data.FuseTime;
-                            if (scp018data.ExplodeOnImpact)
+                            if (scp018data.ExplodeOnImpact && scp018.gameObject.GetComponent<CollisionHandler>() == null)
                                 scp018.gameObject.AddComponent<CollisionHandler>().Init(scp018.gameObject, scp018);
 
                             break;

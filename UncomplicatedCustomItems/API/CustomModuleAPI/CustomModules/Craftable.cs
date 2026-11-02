@@ -1,8 +1,8 @@
 using System;
+using System.Linq;
 using LabApi.Events.Arguments.Scp914Events;
 using LabApi.Events.Handlers;
 using Scp914;
-using Scp914.Processors;
 using UncomplicatedCustomItems.API.Features;
 using UncomplicatedCustomItems.API.Features.Manager;
 
@@ -16,91 +16,81 @@ namespace UncomplicatedCustomItems.API.CustomModuleAPI.CustomModules
         public ItemType OriginalItem { get; set; }
         public float Chance { get; set; } = 100f;
 
-        public override void OnAdded(SummonedCustomItem item)
+        public override void OnRegistered()
         {
-            if (item.IsPickup)
-            {
-                if (!item.Pickup?.GameObject.TryGetComponent<StandardItemProcessor>(out _) ?? false)
-                    item.Pickup?.GameObject.AddComponent<StandardItemProcessor>();
-            }
-            else
-            {
-                if (!item.Item?.GameObject.TryGetComponent<StandardItemProcessor>(out _) ?? false)
-                    item.Item?.GameObject.AddComponent<StandardItemProcessor>();
-            }
-
-            base.OnAdded(item);
+            Scp914Events.ProcessingPickup += OnProcessingPickup;
+            Scp914Events.ProcessingInventoryItem += OnProcessingInventoryItem;
         }
 
-        public override void Run(EventArgs eventArgs)
+        public override void OnDestroyed()
         {
-            if (!Check(eventArgs))
+            if (CustomItem == null)
+            {
+                Scp914Events.ProcessingPickup -= OnProcessingPickup;
+                Scp914Events.ProcessingInventoryItem -= OnProcessingInventoryItem;
+            }
+
+            base.OnDestroyed();
+        }
+
+        private static void OnProcessingPickup(Scp914ProcessingPickupEventArgs ev)
+        {
+            if (ev.Pickup == null || !ev.IsAllowed)
                 return;
-                
-            if (eventArgs is Scp914ProcessingPickupEventArgs processingPickup)
-            {
-                if (processingPickup.Pickup == null)
-                    return;
 
-                LogManager.Debug($"Triggered Craftable pickup processing");
-                foreach (CustomItem customItem in Features.CustomItem.CustomItems.Values)
+            foreach (CustomItem customItem in Features.CustomItem.CustomItems.Values.ToArray())
+            {
+                Craftable? recipe = customItem.CustomModules.Keys.OfType<Craftable>()
+                    .FirstOrDefault(candidate => candidate.OriginalItem == ev.Pickup.Type && candidate.KnobSetting == ev.KnobSetting);
+
+                if (recipe == null || UnityEngine.Random.Range(0f, 100f) >= recipe.Chance)
+                    continue;
+
+                try
                 {
-                    if (customItem.TryGetModule<Craftable>(out var data) && data != null)
+                    new SummonedCustomItem(customItem, ev.NewPosition);
+                    ev.IsAllowed = false;
+
+                    if (Utilities.TryGetSummonedCustomItem(ev.Pickup.Serial, out SummonedCustomItem? processedPickup) && processedPickup != null)
                     {
-                        if (UnityEngine.Random.Range(0f, 100f) < data.Chance)
-                        {
-                            try
-                            {
-                                if (processingPickup.Pickup.Type == data.OriginalItem && processingPickup.KnobSetting == data.KnobSetting)
-                                {
-                                    processingPickup.Pickup.Destroy();
-                                    new SummonedCustomItem(customItem, processingPickup.NewPosition);
-                                    LogManager.Debug($"CustomItem created successfully at {processingPickup.NewPosition}");
-                                }
-                            }
-                            catch (Exception ex)
-                            {
-                                LogManager.Error($"Error during Craftable CustomItem creation: {ex.Message}\n{ex.StackTrace}");
-                            }
-                        }
+                        processedPickup.Destroy();
                     }
+                    else
+                        ev.Pickup.Destroy();
+                    LogManager.Debug($"CustomItem created successfully at {ev.NewPosition}");
+                    return;
                 }
-            }
-
-            if (eventArgs is Scp914ProcessingInventoryItemEventArgs processingInventoryItem)
-            {
-                if (processingInventoryItem.Item == null)
-                    return;
-
-                foreach (CustomItem customItem in Features.CustomItem.CustomItems.Values)
+                catch (Exception ex)
                 {
-                    if (customItem.TryGetModule<Craftable>(out var data) && data != null)
-                    {
-                        if (UnityEngine.Random.Range(0f, 100f) < data.Chance)
-                        {
-                            if (processingInventoryItem.Item.Type == data.OriginalItem && processingInventoryItem.KnobSetting == data.KnobSetting)
-                            {
-                                processingInventoryItem.Player.RemoveItem(processingInventoryItem.Item);
-                                new SummonedCustomItem(customItem, processingInventoryItem.Player);
-                                LogManager.Debug($"Gave {customItem.Name} to {processingInventoryItem.Player.Nickname}...");
-                            }
-                        }
-                    }
+                    LogManager.Error($"Error during Craftable CustomItem creation: {ex.Message}\n{ex.StackTrace}");
                 }
             }
         }
 
-        public override void RegisterEvents()
+        private static void OnProcessingInventoryItem(Scp914ProcessingInventoryItemEventArgs ev)
         {
-            base.RegisterEvents();
-            Scp914Events.ProcessingPickup += Run;
-            Scp914Events.ProcessingInventoryItem += Run;
-        }
+            if (ev.Item == null || ev.Player == null || !ev.IsAllowed)
+                return;
 
-        public override void UnregisterEvents()
-        {
-            Scp914Events.ProcessingPickup -= Run;
-            Scp914Events.ProcessingInventoryItem -= Run;
+            foreach (CustomItem customItem in Features.CustomItem.CustomItems.Values.ToArray())
+            {
+                Craftable? recipe = customItem.CustomModules.Keys.OfType<Craftable>().FirstOrDefault(candidate => candidate.OriginalItem == ev.Item.Type && candidate.KnobSetting == ev.KnobSetting);
+                if (recipe == null || UnityEngine.Random.Range(0f, 100f) >= recipe.Chance)
+                    continue;
+
+                ev.IsAllowed = false;
+
+                if (Utilities.TryGetSummonedCustomItem(ev.Item.Serial, out SummonedCustomItem? processedItem) && processedItem != null)
+                {
+                    processedItem.Destroy();
+                }
+                else
+                    ev.Player.RemoveItem(ev.Item);
+
+                new SummonedCustomItem(customItem, ev.Player);
+                LogManager.Debug($"Gave {customItem.Name} to {ev.Player.Nickname}...");
+                return;
+            }
         }
     }
 }

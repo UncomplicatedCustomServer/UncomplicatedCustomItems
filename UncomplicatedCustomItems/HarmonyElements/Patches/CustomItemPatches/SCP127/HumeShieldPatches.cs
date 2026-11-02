@@ -20,7 +20,7 @@ namespace UncomplicatedCustomItems.HarmonyElements.Patches
 
             ushort serial = __instance.Item.ItemSerial;
 
-            if (APICustomItem.TryGet(serial, out var item2) && item2 is CustomSCP127 custom127)
+            if (SummonedAPICustomItem.TryGet(serial, out var summonedApiItem) && summonedApiItem?.CustomItem is CustomSCP127 custom127)
             {
                 try
                 {

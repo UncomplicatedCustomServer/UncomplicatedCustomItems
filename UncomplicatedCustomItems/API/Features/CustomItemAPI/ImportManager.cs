@@ -26,6 +26,8 @@ namespace UncomplicatedCustomItems.API.Features.CustomItemAPI
             Actor();
         }
 
+        internal static void Reset() => _alreadyLoaded = false;
+
         internal static Type[] BannedTypes =
         [
             typeof(CustomItem)

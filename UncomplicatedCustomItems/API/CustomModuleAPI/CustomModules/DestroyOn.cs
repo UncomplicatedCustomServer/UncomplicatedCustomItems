@@ -15,7 +15,7 @@ namespace UncomplicatedCustomItems.API.CustomModuleAPI.CustomModules
 
         public override void Run(EventArgs eventArgs)
         {
-            if (!Check(eventArgs))
+            if (!Check(eventArgs) && (eventArgs is not PlayerChangedItemEventArgs changedItem || !ChangedItemMatches(changedItem)))
                 return;
 
             SummonedCustomItem? toDestroy = null;
@@ -41,11 +41,11 @@ namespace UncomplicatedCustomItems.API.CustomModuleAPI.CustomModules
                     break;
 
                 case PlayerChangedItemEventArgs changed when HasFlagFast(Trigger, TriggerOn.OnChangedItem):
-                    if (changed.NewItem != null && Utilities.TryGetSummonedCustomItem(changed.NewItem.Serial, out var newSci))
+                    if (changed.NewItem != null && Utilities.TryGetSummonedCustomItem(changed.NewItem.Serial, out var newSci) && newSci?.CustomItem == CustomItem)
                     {
                         toDestroy = newSci;
                     }
-                    else if (changed.OldItem != null && Utilities.TryGetSummonedCustomItem(changed.OldItem.Serial, out var oldSci))
+                    else if (changed.OldItem != null && Utilities.TryGetSummonedCustomItem(changed.OldItem.Serial, out var oldSci) && oldSci?.CustomItem == CustomItem)
                     {
                         toDestroy = oldSci;
                     }
@@ -104,6 +104,17 @@ namespace UncomplicatedCustomItems.API.CustomModuleAPI.CustomModules
             toDestroy?.Destroy();
         }
 
+        private bool ChangedItemMatches(PlayerChangedItemEventArgs ev)
+        {
+            if (ev.NewItem != null && Utilities.TryGetSummonedCustomItem(ev.NewItem.Serial, out var newItem) && newItem?.CustomItem == CustomItem)
+                return true;
+
+            if (ev.OldItem != null && Utilities.TryGetSummonedCustomItem(ev.OldItem.Serial, out var oldItem) && oldItem?.CustomItem == CustomItem)
+                return true;
+
+            return false;
+        }
+
         private Player? ResolveHurtTarget(PlayerHurtEventArgs ev)
         {
             if (ev.Player?.CurrentItem != null && Utilities.TryGetSummonedCustomItem(ev.Player.CurrentItem.Serial, out var victimItem) && victimItem?.CustomItem == CustomItem)
@@ -112,7 +123,7 @@ namespace UncomplicatedCustomItems.API.CustomModuleAPI.CustomModules
             if (ev.Attacker?.CurrentItem != null && Utilities.TryGetSummonedCustomItem(ev.Attacker.CurrentItem.Serial, out var attackerItem) && attackerItem?.CustomItem == CustomItem)
                 return ev.Attacker;
 
-            return ev.Player;
+            return null;
         }
 
         private Player? ResolveDeathTarget(Player? victim, Player? attacker)
@@ -123,7 +134,7 @@ namespace UncomplicatedCustomItems.API.CustomModuleAPI.CustomModules
             if (attacker?.CurrentItem != null && Utilities.TryGetSummonedCustomItem(attacker.CurrentItem.Serial, out var attackerItem) && attackerItem?.CustomItem == CustomItem)
                 return attacker;
 
-            return victim;
+            return null;
         }
 
         public override void RegisterEvents()

@@ -42,13 +42,13 @@ namespace UncomplicatedCustomItems.Commands.Admin
                 return false;
             }
 
-            if (CustomItem.List.Count == 0)
+            if (CustomItem.List.Count == 0 && CustomAction.List.Count == 0 && APICustomItem.List.Count == 0)
             {
                 response = $"No loaded custom items!";
                 return false;
             }
 
-            if (CustomItem.List.Count > 0)
+            if (CustomItem.List.Count > 0 || CustomAction.List.Count > 0 || APICustomItem.List.Count > 0)
             {
                 CustomItems.Clear();
                 CustomItemsPickups.Clear();
@@ -175,6 +175,31 @@ namespace UncomplicatedCustomItems.Commands.Admin
                 Plugin.Instance.FileConfig.LoadAllAsync("Actions").GetAwaiter().GetResult();
 
                 ImportManager.Actor();
+
+                Dictionary<uint, CustomItem> reloadedCustomItems = CustomItem.List.ToDictionary(item => item.Id);
+                Dictionary<uint, APICustomItem> reloadedApiItems = APICustomItem.List.ToDictionary(item => item.Id);
+
+                CustomItemsPickups = CustomItemsPickups
+                    .Where(entry => reloadedCustomItems.ContainsKey(entry.Key.Id))
+                    .ToDictionary(entry => reloadedCustomItems[entry.Key.Id], entry => entry.Value);
+
+                APICustomItemsPickups = APICustomItemsPickups
+                    .Where(entry => reloadedApiItems.ContainsKey(entry.Key.Id))
+                    .ToDictionary(entry => reloadedApiItems[entry.Key.Id], entry => entry.Value);
+
+                CustomItems = CustomItems.ToDictionary(
+                    entry => entry.Key,
+                    entry => entry.Value
+                        .Where(item => reloadedCustomItems.ContainsKey(item.Id))
+                        .Select(item => reloadedCustomItems[item.Id])
+                        .ToList());
+
+                APICustomItems = APICustomItems.ToDictionary(
+                    entry => entry.Key,
+                    entry => entry.Value
+                        .Where(item => reloadedApiItems.ContainsKey(item.Id))
+                        .Select(item => reloadedApiItems[item.Id])
+                        .ToList());
 
                 foreach (CustomItem item in CustomItem.List)
                 {

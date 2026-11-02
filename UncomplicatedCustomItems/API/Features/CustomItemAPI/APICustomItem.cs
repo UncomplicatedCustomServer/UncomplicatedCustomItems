@@ -27,13 +27,17 @@ namespace UncomplicatedCustomItems.API.Features.CustomItemAPI
 
         public static void Register(APICustomItem item)
         {
+            if (CustomItems.Values.Contains(item))
+                return;
+
             if (CustomItems.ContainsKey(item.Id) || CustomItem.CustomItems.ContainsKey(item.Id))
             {
                 uint id = GetFirstFreeId();
                 item.Id = id;
             }
 
-            CustomItems.TryAdd(item.Id, item);
+            CustomItems[item.Id] = item;
+            item.RegisterEvents();
             LogManager.Info($"{nameof(APICustomItem)}: Successfully registered APICustomItem '{item.Name}' (Id: {item.Id}) into the plugin!");
         }
 
@@ -49,8 +53,11 @@ namespace UncomplicatedCustomItems.API.Features.CustomItemAPI
         /// <param name="item"></param>
         public static void Unregister(uint item)
         {
-            if (CustomItems.ContainsKey(item))
+            if (CustomItems.TryGetValue(item, out APICustomItem? apiItem))
+            {
+                apiItem.UnregisterEvents();
                 CustomItems.Remove(item);
+            }
         }
 
         /// <summary>
@@ -62,7 +69,7 @@ namespace UncomplicatedCustomItems.API.Features.CustomItemAPI
         {
             for (uint i = from; i < uint.MaxValue; i++)
             {
-                if (!CustomItems.ContainsKey(i) && !CustomItem.CustomItems.ContainsKey(i))
+                if (!CustomItems.ContainsKey(i) && !CustomItem.CustomItems.ContainsKey(i) && !CustomItem.UnregisteredCustomItems.ContainsKey(i))
                     return i;
             }
 
@@ -73,7 +80,7 @@ namespace UncomplicatedCustomItems.API.Features.CustomItemAPI
         {
             if (!ignoreChance)
             {
-                if (UnityEngine.Random.Range(0f, 101f) >= item.ChanceToSpawn)
+                if (UnityEngine.Random.Range(0f, 100f) >= item.ChanceToSpawn)
                     return;
             }
 
@@ -96,12 +103,14 @@ namespace UncomplicatedCustomItems.API.Features.CustomItemAPI
                     }
 
                     if (kvp.Value != Vector3.zero)
+                    {
                         new SummonedAPICustomItem(item, room.WorldPosition(kvp.Value));
+                    }
                     else
                         new SummonedAPICustomItem(item, room.Position);
                 }
             }
-            if (item.Zones.Count() >= 1)
+            else if (item.Zones.Count() >= 1)
             {
                 foreach (FacilityZone zone in item.Zones)
                 {
@@ -110,7 +119,7 @@ namespace UncomplicatedCustomItems.API.Features.CustomItemAPI
                         continue;
 
                     Room room = rooms.RandomItem();
-                    if (item.ReplaceExistingPickup && !item.ForceSameItemType)
+                    if (item.ReplaceExistingPickup)
                     {
                         Pickup? targetPickup = CustomItemUtils.FindTargetPickupInRoom(room, item);
                         if (targetPickup != null)
@@ -123,13 +132,12 @@ namespace UncomplicatedCustomItems.API.Features.CustomItemAPI
                     new SummonedAPICustomItem(item, room.Position);
                 }
             }
-            if (item.Coordinates.Count() >= 1)
+            else if (item.Coordinates.Count() >= 1)
             {
                 foreach (Vector3 coords in item.Coordinates.Where(c => c != Vector3.zero))
                 {
                     if (item.Rotation != Vector3.zero)
                     {
-                        item.Rotation.Normalize();
                         new SummonedAPICustomItem(item, coords, Quaternion.Euler(item.Rotation));
                     }
                     else
@@ -189,23 +197,16 @@ namespace UncomplicatedCustomItems.API.Features.CustomItemAPI
             return false;
         }
 
-        public virtual bool Check(Pickup? pickup)
-        {
-            if (pickup != null)
-                return SummonedAPICustomItem.SummonedCustomItems.ContainsKey(pickup.Serial);
+        public virtual bool Check(Pickup? pickup) =>
+            pickup != null && SummonedAPICustomItem.TryGet(pickup.Serial, out SummonedAPICustomItem? summoned) && summoned?.CustomItem == this;
 
-            return false;
-        }
-
-        public virtual bool Check(Item? item)
-        {
-            if (item != null)
-                return SummonedAPICustomItem.SummonedCustomItems.ContainsKey(item.Serial);
-
-            return false;
-        }
+        public virtual bool Check(Item? item) =>
+            item != null && SummonedAPICustomItem.TryGet(item.Serial, out SummonedAPICustomItem? summoned) && summoned?.CustomItem == this;
 
         public virtual bool Check(Player? player) => Check(player?.CurrentItem);
+
+        private bool IsInInventory(Player? player) =>
+            player != null && SummonedAPICustomItem.PlayerCache.TryGetValue(player, out HashSet<SummonedAPICustomItem>? items) && items.Any(summoned => summoned?.CustomItem == this);
 
         /// <summary>
         /// The unique Id of the Custom Item. Can't be less than 1
@@ -324,7 +325,7 @@ namespace UncomplicatedCustomItems.API.Features.CustomItemAPI
             LabApi.Events.Handlers.PlayerEvents.PickingUpItem += new LabApi.Events.LabEventHandler<PlayerPickingUpItemEventArgs>(InternalOnPickingUp);
             LabApi.Events.Handlers.PlayerEvents.PickedUpItem += new LabApi.Events.LabEventHandler<PlayerPickedUpItemEventArgs>(InternalOnPickup);
             LabApi.Events.Handlers.Scp914Events.ProcessingPickup += new LabApi.Events.LabEventHandler<Scp914ProcessingPickupEventArgs>(InternalOnUpgradingPickup);
-            LabApi.Events.Handlers.PlayerEvents.Cuffed -= new LabApi.Events.LabEventHandler<PlayerCuffedEventArgs>(InternalOnOwnerHandCuffed);
+            LabApi.Events.Handlers.PlayerEvents.Cuffed += new LabApi.Events.LabEventHandler<PlayerCuffedEventArgs>(InternalOnOwnerHandCuffed);
             LabApi.Events.Handlers.PlayerEvents.Cuffing += new LabApi.Events.LabEventHandler<PlayerCuffingEventArgs>(InternalOnOwnerHandcuffing);
             LabApi.Events.Handlers.PlayerEvents.ChangingRole += new LabApi.Events.LabEventHandler<PlayerChangingRoleEventArgs>(InternalOnOwnerChangingRole);
             LabApi.Events.Handlers.Scp914Events.ProcessingInventoryItem += new LabApi.Events.LabEventHandler<Scp914ProcessingInventoryItemEventArgs>(InternalOnUpgradingInventoryItem);
@@ -390,6 +391,9 @@ namespace UncomplicatedCustomItems.API.Features.CustomItemAPI
                 ev.IsAllowed = false;
                 Timing.CallDelayed(3.5f, delegate
                 {
+                    if (ev.Pickup == null || ev.Pickup.IsDestroyed)
+                        return;
+
                     ev.Pickup.Position = ev.NewPosition;
                     OnUpgradingPickup(ev);
                 });
@@ -401,7 +405,10 @@ namespace UncomplicatedCustomItems.API.Features.CustomItemAPI
             foreach (Item item in ev.Player.Items.ToList())
             {
                 if (Check(item))
+                {
                     OnChangingRole(ev);
+                    break;
+                }
             }
         }
 
@@ -410,7 +417,10 @@ namespace UncomplicatedCustomItems.API.Features.CustomItemAPI
             foreach (Item item in ev.Player.Items.ToList())
             {
                 if (Check(item))
+                {
                     OnEscaping(ev);
+                    break;
+                }
             }
         }
 
@@ -480,7 +490,10 @@ namespace UncomplicatedCustomItems.API.Features.CustomItemAPI
             foreach (Item item in ev.Player.Items.ToList())
             {
                 if (Check(item))
+                {
                     OnDying(ev);
+                    break;
+                }
             }
         }
         private void InternalOnDied(PlayerDeathEventArgs ev) 
@@ -488,19 +501,22 @@ namespace UncomplicatedCustomItems.API.Features.CustomItemAPI
             foreach (Item item in ev.Player.Items.ToList())
             {
                 if (Check(item))
+                {
                     OnDied(ev);
+                    break;
+                }
             }
         }
 
         private void InternalOnHurt(PlayerHurtEventArgs ev)
         {
-            if (SummonedAPICustomItem.PlayerCache.ContainsKey(ev.Player) || (ev.Attacker != null && SummonedAPICustomItem.PlayerCache.ContainsKey(ev.Attacker)))
+            if (IsInInventory(ev.Player) || IsInInventory(ev.Attacker))
                 OnHurt(ev);
         }
 
         private void InternalOnHurting(PlayerHurtingEventArgs ev)
         {
-            if (SummonedAPICustomItem.PlayerCache.ContainsKey(ev.Player) || (ev.Attacker != null && SummonedAPICustomItem.PlayerCache.ContainsKey(ev.Attacker)))
+            if (IsInInventory(ev.Player) || IsInInventory(ev.Attacker))
                 OnHurting(ev);
         }
 

@@ -17,7 +17,7 @@ namespace UncomplicatedCustomItems.API.Extensions
         /// <returns></returns>
         public static Pickup? CreateAndSpawn(this ItemType item, Vector3 pos, Quaternion rot = default, Vector3 scale = default)
         {
-            Pickup? pickup = Pickup.Create(item, pos, rot, scale == default ? Vector3.one : scale);
+            Pickup? pickup = Pickup.Create(item, pos, rot == default ? Quaternion.identity : rot, scale == default ? Vector3.one : scale);
             pickup?.Spawn();
             return pickup;
         }
@@ -27,7 +27,7 @@ namespace UncomplicatedCustomItems.API.Extensions
         /// </summary>
         /// <param name="pickup">The pickup to check.</param>
         /// <returns><c>true</c> if the pickup is a <see cref="CustomItem"/>; otherwise, <c>false</c>.</returns>
-        public static bool IsCustomItem(this Pickup pickup) => Utilities.IsCustomItem(pickup.Serial);
+        public static bool IsCustomItem(this Pickup pickup) => pickup.IsSummonedCustomItem();
 
         /// <summary>
         /// Determines whether the specified <see cref="Pickup"/> is a <see cref="SummonedCustomItem"/>.
@@ -59,7 +59,7 @@ namespace UncomplicatedCustomItems.API.Extensions
         /// <returns>
         /// The corresponding <see cref="CustomItem"/> if found; otherwise, <c>null</c>.
         /// </returns>
-        public static CustomItem? TryGetCustomItem(this Pickup pickup) => Utilities.TryGetCustomItem(pickup.Serial, out CustomItem customItem) ? customItem : null;
+        public static CustomItem? TryGetCustomItem(this Pickup pickup) => pickup.TryGetSummonedCustomItem()?.CustomItem;
 
         /// <summary>
         /// Compares two <see cref="Pickup"/> instances to determine if they refer to the same CustomItem definition.

@@ -40,6 +40,16 @@ namespace UncomplicatedCustomItems.API.CustomModuleAPI.CustomModules
 
         public override void Run(EventArgs eventArgs)
         {
+            if (eventArgs is PlayerChangedItemEventArgs changedItem && ClearOnUnequip && changedItem.OldItem != null && Utilities.TryGetSummonedCustomItem(changedItem.OldItem.Serial, out SummonedCustomItem? oldItem) && oldItem?.CustomItem == CustomItem)
+            {
+                if (StatusEffect != null)
+                {
+                    changedItem.Player.DisableEffect(StatusEffect);
+                }
+                else if (Server.Host != null && Server.Host.TryGetEffect(EffectName, out StatusEffectBase? effect))
+                    changedItem.Player.DisableEffect(effect);
+            }
+
             if (!Check(eventArgs))
                 return;
 
@@ -79,9 +89,6 @@ namespace UncomplicatedCustomItems.API.CustomModuleAPI.CustomModules
                     break;
 
                 case PlayerChangedItemEventArgs changed:
-                    if (ClearOnUnequip)
-                        changed.Player.DisableEffect(StatusEffect);
-
                     if (!HasFlagFast(Trigger, TriggerOn.OnChangedItem))
                         return;
 

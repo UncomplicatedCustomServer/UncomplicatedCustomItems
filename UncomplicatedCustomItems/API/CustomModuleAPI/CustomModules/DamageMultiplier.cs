@@ -4,6 +4,7 @@ using LabApi.Events.Arguments.PlayerEvents;
 using LabApi.Events.Handlers;
 using PlayerRoles;
 using PlayerStatsSystem;
+using UncomplicatedCustomItems.API.Features;
 
 namespace UncomplicatedCustomItems.API.CustomModuleAPI.CustomModules
 {
@@ -20,6 +21,9 @@ namespace UncomplicatedCustomItems.API.CustomModuleAPI.CustomModules
 
             if (ev is PlayerHurtingEventArgs hurting)
             {
+                if (hurting.Attacker?.CurrentItem == null || !Utilities.TryGetSummonedCustomItem(hurting.Attacker.CurrentItem.Serial, out SummonedCustomItem? summoned) || summoned?.CustomItem != CustomItem)
+                    return;
+
                 if (hurting.DamageHandler is not StandardDamageHandler handler)
                     return;
 

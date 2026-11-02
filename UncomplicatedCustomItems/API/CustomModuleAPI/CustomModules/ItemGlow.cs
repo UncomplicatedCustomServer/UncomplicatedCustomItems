@@ -34,7 +34,10 @@ namespace UncomplicatedCustomItems.API.CustomModuleAPI.CustomModules
             Pickup pickup = Pickup.Get(pickupBase);
             if (pickup == null || !Utilities.TryGetSummonedCustomItem(pickup.Serial, out var item) || item?.CustomItem != CustomItem)
                 return;
-            
+
+            if (PlayerHandler.ActiveLights.TryGetValue(pickup, out LightSourceToy oldLight) && oldLight != null && !oldLight.IsDestroyed)
+                oldLight.Destroy();
+
             LightSourceToy light = LightSourceToy.Create(pickup.Position);
             light.Color = Color;
             light.Intensity = Intensity;

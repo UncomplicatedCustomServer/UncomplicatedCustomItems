@@ -136,7 +136,7 @@ namespace UncomplicatedCustomItems.API.Extensions
         /// <returns>
         /// The corresponding <see cref="CustomItem"/> if found; otherwise, <c>null</c>.
         /// </returns>
-        public static CustomItem? TryGetCustomItem(this Item item) => Utilities.TryGetCustomItem(item.Serial, out CustomItem customItem) ? customItem : null;
+        public static CustomItem? TryGetCustomItem(this Item item) => item.TryGetSummonedCustomItem()?.CustomItem;
 
         /// <summary>
         /// Compares two <see cref="Item"/> instances to determine if they refer to the same custom item definition.
@@ -158,11 +158,11 @@ namespace UncomplicatedCustomItems.API.Extensions
         /// </returns>
         public static bool CompareSummonedCustomItems(this Item item1, Item item2) => TryGetSummonedCustomItem(item1) == TryGetSummonedCustomItem(item2);
 
-        public static Pickup? Create(this Item item, Vector3 pos, Quaternion rot = default, Vector3 scale = default) => Pickup.Create(item.Type, pos, rot, scale == default ? Vector3.one : scale);
+        public static Pickup? Create(this Item item, Vector3 pos, Quaternion rot = default, Vector3 scale = default) => Pickup.Create(item.Type, pos, rot == default ? Quaternion.identity : rot, scale == default ? Vector3.one : scale);
 
         public static Pickup? CreateAndSpawn(this Item item, Vector3 pos, Quaternion rot = default, Vector3 scale = default)
         {
-            Pickup? pickup = Pickup.Create(item.Type, pos, rot, scale == default ? Vector3.one : scale);
+            Pickup? pickup = Pickup.Create(item.Type, pos, rot == default ? Quaternion.identity : rot, scale == default ? Vector3.one : scale);
             pickup?.Spawn();
             return pickup;
         }

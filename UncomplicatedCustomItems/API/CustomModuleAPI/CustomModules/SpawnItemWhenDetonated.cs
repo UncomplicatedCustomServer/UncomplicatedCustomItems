@@ -84,15 +84,16 @@ namespace UncomplicatedCustomItems.API.CustomModuleAPI.CustomModules
                         if (enumType == global::ItemType.SCP244a || enumType == global::ItemType.SCP244b)
                         {
                             LogManager.Debug($"Item is SCP244a or SCP244b");
-                            Scp244Pickup? scp244Pickup = (Scp244Pickup?)Scp244Pickup.Create(enumType, ev.Position);
+                            Scp244Pickup? scp244Pickup = (Scp244Pickup?)Pickup.Create(enumType, ev.Position, Quaternion.identity, Vector3.one, networkSpawn: false);
                             if (scp244Pickup == null)
                                 return;
 
                             scp244Pickup.Base.MaxDiameter = 0.1f;
                             scp244Pickup.State = Scp244State.Active;
-                            scp244Pickup.Spawn();
                             if (!Pickupable)
                                 scp244Pickup.Weight = 5000f;
+
+                            scp244Pickup.Spawn();
 
                             if (TimeTillDespawn > 0f)
                             {
@@ -102,14 +103,15 @@ namespace UncomplicatedCustomItems.API.CustomModuleAPI.CustomModules
                         }
                         else
                         {
-                            Pickup? pickup = Pickup.Create(enumType, ev.Position);
+                            Pickup? pickup = Pickup.Create(enumType, ev.Position, Quaternion.identity, Vector3.one, networkSpawn: false);
                             if (pickup == null)
                                 return;
 
                             pickup.Transform.position += Vector3.up;
-                            pickup.Spawn();
                             if (!Pickupable)
                                 pickup.Weight = 5000f;
+
+                            pickup.Spawn();
 
                             if (TimeTillDespawn > 0f)
                             {
@@ -138,8 +140,8 @@ namespace UncomplicatedCustomItems.API.CustomModuleAPI.CustomModules
             {
                 if (Pickup.TryGet(serial, out var pickup))
                 {
+                    LogManager.Debug($"Destroying pickup. Type: {pickup.Type} Previous owner: {pickup.LastOwner} Serial: {pickup.Serial}");
                     pickup.Destroy();
-                    LogManager.Debug($"Destroyed pickup. Type: {pickup.Type} Previous owner: {pickup.LastOwner} Serial: {pickup.Serial}");
                 }
             });
         }

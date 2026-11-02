@@ -74,29 +74,41 @@ namespace UncomplicatedCustomItems.Commands.Admin
                 case CustomItem customItem:
                     if (customItem.Item == ItemType.SCP330 && customItem.CustomData is CandyData candyData)
                     {
-                        Player? player = arguments.Count == 2 ? Player.Get(int.Parse(arguments.At(1))) : Player.Get(sender);
-
-                        if (player?.Items.Any(i => i.Base is Scp330Bag bag && bag.Candies.Count >= 6) ?? false)
+                        if (arguments.Count == 2 && arguments.At(1).ToLower() == "all")
                         {
-                            response = $"{player?.DisplayName}'s Candy Bag is full!";
+                            int given = 0;
+                            foreach (Player player in Player.ReadyList)
+                            {
+                                if (player.Role is PlayerRoles.RoleTypeId.Spectator or PlayerRoles.RoleTypeId.Destroyed)
+                                    continue;
+
+                                if (Scp330Bag.TryAddCandy(player.ReferenceHub, candyData.CandyType))
+                                    given++;
+                            }
+
+                            response = $"Successfully gave '{customItem.Name}' to {given} players!";
+                            return given > 0;
+                        }
+
+                        Player? target = arguments.Count == 2 ? (int.TryParse(arguments.At(1), out int candyPlayerId) ? Player.Get(candyPlayerId) : null) : Player.Get(sender);
+                        if (target == null)
+                        {
+                            response = "Player not found!";
+                            return false;
+                        }
+                        else if (target.Role is PlayerRoles.RoleTypeId.Spectator or PlayerRoles.RoleTypeId.Destroyed)
+                        {
+                            response = "Cannot give items to spectators!";
+                            return false;
+                        }
+                        else if (!Scp330Bag.TryAddCandy(target.ReferenceHub, candyData.CandyType))
+                        {
+                            response = $"{target.Nickname}'s Candy Bag is full!";
                             return false;
                         }
 
-                        Scp330Bag? bag = player?.Items.FirstOrDefault(i => i.Base is Scp330Bag)?.Base as Scp330Bag;
-                        if (bag != null)
-                        {
-                            PlayerHandler.CandyIdx.Add(((CustomItem)customItem, bag.ItemSerial, bag.Candies.Count() + 1));
-                        }
-                        else
-                        {
-                            player?.GiveCandy(candyData.CandyType, InventorySystem.Items.ItemAddReason.Undefined);
-                            Timing.CallDelayed(Timing.WaitForOneFrame, () =>
-                            {
-                                Scp330Bag? newBag = player?.Items.FirstOrDefault(i => i.Base is Scp330Bag)?.Base as Scp330Bag;
-                                if (newBag != null)
-                                    PlayerHandler.CandyIdx.Add(((CustomItem)customItem, newBag.ItemSerial, newBag.Candies.Count()));
-                            });
-                        }
+                        response = $"Successfully gave '{customItem.Name}' to player {target.Nickname}";
+                        return true;
                     }
 
                     if (arguments.Count == 2)
@@ -111,7 +123,7 @@ namespace UncomplicatedCustomItems.Commands.Admin
                         }
                         else
                         {
-                            Player? target = Player.Get(int.Parse(arguments.At(1)));
+                            Player? target = int.TryParse(arguments.At(1), out int customItemPlayerId) ? Player.Get(customItemPlayerId) : null;
                             if (target == null)
                             {
                                 response = "Player not found!";
@@ -158,29 +170,41 @@ namespace UncomplicatedCustomItems.Commands.Admin
                 case APICustomItem baseCustomItem:
                     if (baseCustomItem.Item == ItemType.SCP330 && baseCustomItem is CustomCandy customCandy)
                     {
-                        Player? player = arguments.Count == 2 ? Player.Get(int.Parse(arguments.At(1))) : Player.Get(sender);
-
-                        if (player?.Items.Any(i => i.Base is Scp330Bag bag && bag.Candies.Count >= 6) ?? false)
+                        if (arguments.Count == 2 && arguments.At(1).ToLower() == "all")
                         {
-                            response = $"{player?.DisplayName}'s Candy Bag is full!";
+                            int given = 0;
+                            foreach (Player player in Player.ReadyList)
+                            {
+                                if (player.Role is PlayerRoles.RoleTypeId.Spectator or PlayerRoles.RoleTypeId.Destroyed)
+                                    continue;
+
+                                if (Scp330Bag.TryAddCandy(player.ReferenceHub, customCandy.CandyType))
+                                    given++;
+                            }
+
+                            response = $"Successfully gave '{baseCustomItem.Name}' to {given} players!";
+                            return given > 0;
+                        }
+
+                        Player? target = arguments.Count == 2 ? (int.TryParse(arguments.At(1), out int apiCandyPlayerId) ? Player.Get(apiCandyPlayerId) : null) : Player.Get(sender);
+                        if (target == null)
+                        {
+                            response = "Player not found!";
+                            return false;
+                        }
+                        else if (target.Role is PlayerRoles.RoleTypeId.Spectator or PlayerRoles.RoleTypeId.Destroyed)
+                        {
+                            response = "Cannot give items to spectators!";
+                            return false;
+                        }
+                        else if (!Scp330Bag.TryAddCandy(target.ReferenceHub, customCandy.CandyType))
+                        {
+                            response = $"{target.Nickname}'s Candy Bag is full!";
                             return false;
                         }
 
-                        Scp330Bag? bag = player?.Items.FirstOrDefault(i => i.Base is Scp330Bag)?.Base as Scp330Bag;
-                        if (bag != null)
-                        {
-                            CustomCandy.Candyidx.Add((customCandy, bag.ItemSerial, bag.Candies.Count() + 1));
-                        }
-                        else
-                        {
-                            player?.GiveCandy(customCandy.CandyType, InventorySystem.Items.ItemAddReason.Undefined);
-                            Timing.CallDelayed(Timing.WaitForOneFrame, () =>
-                            {
-                                Scp330Bag? newBag = player?.Items.FirstOrDefault(i => i.Base is Scp330Bag)?.Base as Scp330Bag;
-                                if (newBag != null)
-                                    CustomCandy.Candyidx.Add((customCandy, newBag.ItemSerial, newBag.Candies.Count()));
-                            });
-                        }
+                        response = $"Successfully gave '{baseCustomItem.Name}' to player {target.Nickname}";
+                        return true;
                     }
 
                     if (arguments.Count == 2)
@@ -195,7 +219,7 @@ namespace UncomplicatedCustomItems.Commands.Admin
                         }
                         else
                         {
-                            Player? target = Player.Get(int.Parse(arguments.At(1)));
+                            Player? target = int.TryParse(arguments.At(1), out int apiItemPlayerId) ? Player.Get(apiItemPlayerId) : null;
                             if (target == null)
                             {
                                 response = "Player not found!";

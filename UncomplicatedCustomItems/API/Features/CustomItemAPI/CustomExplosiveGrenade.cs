@@ -106,13 +106,14 @@ namespace UncomplicatedCustomItems.API.Features.CustomItemAPI
 
         private void InternalOnThrown(PlayerThrewProjectileEventArgs ev)
         {
-            if (Check(ev.ThrowableItem))
+            if (Check(ev.ThrowableItem) || Check(ev.Projectile))
             {
                 OnThrown(ev);
                 if (ev.Projectile is TimedGrenadeProjectile timedprojectile)
                     timedprojectile.RemainingTime = FuseTime;
-                if (ExplodeOnImpact)
-                    ev.Projectile.GameObject.AddComponent<CollisionHandler>().Init((ev.Player ?? Player.Host!).GameObject!, ev.Projectile.Base);         
+                    
+                if (ExplodeOnImpact && ev.Projectile.GameObject.GetComponent<CollisionHandler>() == null)
+                    ev.Projectile.GameObject.AddComponent<CollisionHandler>().Init((ev.Player ?? Player.Host!).GameObject!, ev.Projectile.Base);
             }
 
         }

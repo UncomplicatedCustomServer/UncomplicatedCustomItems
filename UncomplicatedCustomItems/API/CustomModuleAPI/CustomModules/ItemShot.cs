@@ -40,8 +40,7 @@ namespace UncomplicatedCustomItems.API.CustomModuleAPI.CustomModules
 
                 if (IsCustomItem)
                 {
-                    CustomItem? customItem = Utilities.GetCustomItem(CustomItemId);
-                    if (customItem == null)
+                    if (!Utilities.TryGetCustomItem(CustomItemId, out CustomItem customItem) || customItem == null)
                     {
                         LogManager.Warn($"{CustomItem.Name} - CustomItem with Id {CustomItemId} was not found for ItemShot");
                         return;
@@ -52,7 +51,7 @@ namespace UncomplicatedCustomItems.API.CustomModuleAPI.CustomModules
                     if (summoned.Pickup is TimedGrenadeProjectile grenadePickup)
                     {
                         grenadePickup.Base.ServerActivate();
-                        if (GrenadeExplodeOnImpact && grenadePickup.Base.Info.ItemId.GetItemBase() is InventorySystem.Items.ThrowableProjectiles.ThrowableItem throwableBase)
+                        if (GrenadeExplodeOnImpact && grenadePickup.GameObject.GetComponent<CollisionHandler>() == null && grenadePickup.Base.Info.ItemId.GetItemBase() is InventorySystem.Items.ThrowableProjectiles.ThrowableItem throwableBase)
                             grenadePickup.GameObject.AddComponent<CollisionHandler>().Init(grenadePickup.GameObject, throwableBase.Projectile);
                     }
                         
@@ -66,7 +65,7 @@ namespace UncomplicatedCustomItems.API.CustomModuleAPI.CustomModules
                     if (spawned != null)
                     {
                         ApplyPhysics(ev.Player, spawned);
-                        if (GrenadeExplodeOnImpact)
+                        if (GrenadeExplodeOnImpact && spawned.GameObject.GetComponent<CollisionHandler>() == null)
                         {
                             if (spawned.Base.Info.ItemId.GetItemBase() is InventorySystem.Items.ThrowableProjectiles.ThrowableItem throwableBase)
                                 spawned.GameObject.AddComponent<CollisionHandler>().Init(spawned.GameObject, throwableBase.Projectile);
@@ -77,7 +76,7 @@ namespace UncomplicatedCustomItems.API.CustomModuleAPI.CustomModules
                     return;
                 }
 
-                Pickup? pickup = Pickup.Create(ItemType, position);
+                Pickup? pickup = Pickup.Create(ItemType, position, Quaternion.identity, Vector3.one, networkSpawn: false);
                 if (pickup == null)
                 {
                     LogManager.Warn($"{CustomItem.Name} - Failed to create pickup for ItemType {ItemType}");
@@ -98,11 +97,17 @@ namespace UncomplicatedCustomItems.API.CustomModuleAPI.CustomModules
                         NetworkServer.Spawn(thrownProjectile.gameObject);
                         thrownProjectile.ServerActivate();
 
-                        if (GrenadeExplodeOnImpact)
-                            pickup.GameObject.AddComponent<CollisionHandler>().Init(pickup.GameObject, throwableItem.Projectile);
+                        if (GrenadeExplodeOnImpact && thrownProjectile.gameObject.GetComponent<CollisionHandler>() == null)
+                            thrownProjectile.gameObject.AddComponent<CollisionHandler>().Init(thrownProjectile.gameObject, throwableItem.Projectile);
 
-                        LogManager.Debug($"{CustomItem.Name} - ThrownProjectile spawned (ItemShot) - {pickup.Serial}");
+                        LogManager.Debug($"{CustomItem.Name} - ThrownProjectile spawned (ItemShot) - {thrownProjectile.Info.Serial}");
                     }
+                    else
+                    {
+                        LogManager.Warn($"{CustomItem.Name} - Failed to create thrown projectile for ItemType {ItemType}");
+                    }
+
+                    pickup.Destroy();
                 }
                 else
                 {

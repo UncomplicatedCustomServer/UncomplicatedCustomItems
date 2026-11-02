@@ -55,8 +55,10 @@ namespace UncomplicatedCustomItems.API.Features
         public static uint GetFirstFreeId(uint from = 0)
         {
             for (uint i = from; i < uint.MaxValue; i++)
-                if (!CustomActions.ContainsKey(i))
+            {
+                if (!CustomActions.ContainsKey(i) && !UnregisteredCustomActions.ContainsKey(i))
                     return i;
+            }
 
             return 0;
         }

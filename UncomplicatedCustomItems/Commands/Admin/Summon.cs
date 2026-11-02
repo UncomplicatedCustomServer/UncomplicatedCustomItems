@@ -29,12 +29,18 @@ namespace UncomplicatedCustomItems.Commands.Admin
                 return false;
             }
 
+            if (!uint.TryParse(arguments.At(0), out uint id))
+            {
+                response = $"'{arguments.At(0)}' is not a valid item Id!";
+                return false;
+            }
+
             object customItemobj = null!;
-            if (Utilities.TryGetCustomItem(uint.Parse(arguments.At(0)), out var CustomItem))
+            if (Utilities.TryGetCustomItem(id, out var CustomItem))
             {
                 customItemobj = CustomItem;
             }
-            else if (APICustomItem.CustomItems.TryGetValue(uint.Parse(arguments.At(0)), out var baseCustomItem))
+            else if (APICustomItem.CustomItems.TryGetValue(id, out var baseCustomItem))
             {
                 customItemobj = baseCustomItem;
             }

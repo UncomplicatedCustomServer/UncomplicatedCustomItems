@@ -37,6 +37,9 @@ namespace UncomplicatedCustomItems.API.CustomModuleAPI
 
         public static void Init()
         {
+            if (CustomModules.Count > 0)
+                Cleanup();
+
 #if EXILED
             foreach (IPlugin<IConfig> plugin in Loader.Plugins)
             {
@@ -178,6 +181,26 @@ namespace UncomplicatedCustomItems.API.CustomModuleAPI
                 customModule.OnDestroyed();
                 item.CustomModules.Remove(customModule);
             }
+        }
+
+        public static void Cleanup()
+        {
+            foreach (CustomModuleBase customModule in CustomModules.ToArray())
+            {
+                try
+                {
+                    customModule.UnregisterEvents();
+                    customModule.OnDestroyed();
+                }
+                catch (Exception ex)
+                {
+                    LogManager.Error($"Failed to clean up CustomModule {customModule.Name}: {ex}");
+                }
+            }
+
+            CustomModules.Clear();
+            ModuleOwners.Clear();
+            ActivePlugins.Clear();
         }
 
         public static void Load(SummonedCustomItem item)

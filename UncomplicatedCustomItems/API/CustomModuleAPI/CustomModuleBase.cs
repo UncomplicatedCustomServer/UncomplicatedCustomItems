@@ -42,6 +42,7 @@ namespace UncomplicatedCustomItems.API.CustomModuleAPI
 
                 return eventArgs switch
                 {
+                    PlayerHurtingEventArgs hurting => Matches(hurting.Attacker),
                     PlayerHurtEventArgs hurt => Matches(hurt.Attacker),
                     PlayerDeathEventArgs death => Matches(death.Attacker),
                     PlayerDyingEventArgs dying => Matches(dying.Attacker),

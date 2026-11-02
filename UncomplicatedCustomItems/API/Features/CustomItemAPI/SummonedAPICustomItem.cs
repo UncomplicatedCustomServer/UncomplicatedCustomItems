@@ -9,6 +9,7 @@ using InventorySystem.Items.Firearms.Modules;
 using InventorySystem.Items.Firearms.Modules.Scp127;
 using InventorySystem.Items.Jailbird;
 using InventorySystem.Items.Keycards;
+using InventorySystem.Items.Usables.Scp244;
 using LabApi.Events.Arguments.PlayerEvents;
 using LabApi.Events.Arguments.ServerEvents;
 using LabApi.Features.Wrappers;
@@ -85,43 +86,13 @@ namespace UncomplicatedCustomItems.API.Features.CustomItemAPI
                 PlayerCache[owner].Add(this);
 
             if (!IsPickup)
+            {
                 SetItemProperties();
+            }
             else
                 SetPickupProperties();
 
-            
-            switch (CustomItem)
-            {
-                case UsableItem usable:
-                    usable.RegisterEvents();
-                    break;
-                case CustomCandy candy:
-                    candy.RegisterEvents();
-                    break;
-                case CustomSCP018 scp018:
-                    scp018.RegisterEvents();
-                    break;
-                case CustomJailbird jailbird:
-                    jailbird.RegisterEvents();
-                    break;
-                case CustomWeapon weapon:
-                    weapon.RegisterEvents();
-                    break;
-                case CustomFlashGrenade flash:
-                    flash.RegisterEvents();
-                    break;
-                case CustomExplosiveGrenade grenade:
-                    grenade.RegisterEvents();
-                    break;
-                case SCPCustomItem scp:
-                    scp.RegisterEvents();
-                    break;
-                default:
-                    CustomItem?.RegisterEvents();
-                    break;
-            }
-
-            if (IsPickup)
+            if (IsPickup && rotation != default)
                 Pickup!.Rotation = rotation;
 
             SummonedCustomItems.TryAdd(Serial, this);
@@ -173,8 +144,16 @@ namespace UncomplicatedCustomItems.API.Features.CustomItemAPI
 
         public static void OnPlayerLeft(Player player)
         {
-            if (player != null)
-                PlayerCache.Remove(player);
+            if (player == null)
+                return;
+
+            PlayerCache.Remove(player);
+            foreach (SummonedAPICustomItem item in List.Where(i => i.Owner == player && i.Item != null).ToArray())
+            {
+                item.Item = null;
+                item.Owner = null;
+                item.SetSerial(0);
+            }
         }
 
         public void Destroy()
@@ -187,41 +166,8 @@ namespace UncomplicatedCustomItems.API.Features.CustomItemAPI
                     PlayerCache.Remove(kvp.Key);
             }
 
-            SummonedCustomItems.Remove(Serial);
-
-            if (CustomItem != null)
-            {
-                switch (CustomItem)
-                {
-                    case UsableItem usable:
-                        usable.UnregisterEvents();
-                        break;
-                    case CustomCandy candy:
-                        candy.UnregisterEvents();
-                        break;
-                    case CustomSCP018 scp018:
-                        scp018.UnregisterEvents();
-                        break;
-                    case CustomJailbird jailbird:
-                        jailbird.UnregisterEvents();
-                        break;
-                    case CustomWeapon weapon:
-                        weapon.UnregisterEvents();
-                        break;
-                    case CustomFlashGrenade flash:
-                        flash.UnregisterEvents();
-                        break;
-                    case CustomExplosiveGrenade grenade:
-                        grenade.UnregisterEvents();
-                        break;
-                    case SCPCustomItem scp:
-                        scp.UnregisterEvents();
-                        break;
-                    default:
-                        CustomItem.UnregisterEvents();
-                        break;
-                }
-            }
+            if (Serial != 0 && SummonedCustomItems.TryGetValue(Serial, out SummonedAPICustomItem? tracked) && tracked == this)
+                SummonedCustomItems.Remove(Serial);
 
             if (IsPickup)
             {
@@ -235,6 +181,20 @@ namespace UncomplicatedCustomItems.API.Features.CustomItemAPI
             Serial = 0;
             Owner = null;
             CustomItem = null;
+        }
+
+        private void SetSerial(ushort serial)
+        {
+            if (Serial == serial)
+                return;
+
+            if (Serial != 0 && SummonedCustomItems.TryGetValue(Serial, out SummonedAPICustomItem? tracked) && tracked == this)
+                SummonedCustomItems.Remove(Serial);
+
+            Serial = serial;
+
+            if (serial != 0)
+                SummonedCustomItems[serial] = this;
         }
 
         private void SetItemProperties()
@@ -269,6 +229,7 @@ namespace UncomplicatedCustomItems.API.Features.CustomItemAPI
                 case CustomKeycard keycardData:
                     if (Item is not KeycardItem keycard)
                         break;
+
                     if (!keycard.Base.Customizable)
                     {
                         LogManager.Warn($"{CustomItem.Name} is not customizable!\nThe item field must be 'KeycardCustomMetalCase', 'KeycardCustomManagement', 'KeycardCustomSite02', or 'KeycardCustomTaskForce'!");
@@ -288,6 +249,7 @@ namespace UncomplicatedCustomItems.API.Features.CustomItemAPI
                 case CustomArmor armorData:
                     if (Item is not Armor armor)
                         break;
+
                     armor.Base.HelmetEfficacy = armorData.HeadProtection;
                     armor.Base.VestEfficacy = armorData.BodyProtection;
                     armor.Base._staminaUseMultiplier = armorData.StaminaUseMultiplier;
@@ -296,8 +258,10 @@ namespace UncomplicatedCustomItems.API.Features.CustomItemAPI
                 case CustomWeapon weaponData:
                     if (Item is not FirearmItem firearm)
                         break;
+
                     if (!firearm.Base.TryGetModule<MagazineModule>(out var magazine))
                         break;
+
                     if (!firearm.Base.TryGetModule<HitscanHitregModuleBase>(out var hitscan))
                         break;
 
@@ -321,6 +285,7 @@ namespace UncomplicatedCustomItems.API.Features.CustomItemAPI
                     LogManager.Debug($"SCPItem is SCP-244");
                     if (Item is not Scp244 scp244)
                         break;
+                        
                     scp244.Base._primed = scp244Data.Primed;
                     break;
             }
@@ -339,10 +304,12 @@ namespace UncomplicatedCustomItems.API.Features.CustomItemAPI
                     break;
 
                 case CustomKeycard keycardData:
-                    if (LabApi.Features.Wrappers.KeycardPickup.Create(CustomItem.Item, Pickup.Position) is not LabApi.Features.Wrappers.KeycardPickup keycard)
+                    if (LabApi.Features.Wrappers.KeycardPickup.Create(CustomItem.Item, Pickup.Position, Pickup.Rotation, Vector3.one, networkSpawn: false) is not LabApi.Features.Wrappers.KeycardPickup keycard)
                         break;
+
                     if (!keycard.Base.Info.ItemId.TryGetTemplate<InventorySystem.Items.Keycards.KeycardItem>(out var item))
                         break;
+
                     item.ItemSerial = keycard.Serial;
 
                     Wrappers.CustomKeycard customKeycard = new(item);
@@ -355,13 +322,16 @@ namespace UncomplicatedCustomItems.API.Features.CustomItemAPI
 
                 case CustomSCP127 scp127Data:
                     LogManager.Debug($"SCPItem is SCP-127");
-                    if (LabApi.Features.Wrappers.FirearmPickup.Create(CustomItem.Item, Pickup.Position) is not LabApi.Features.Wrappers.FirearmPickup scpFirearmPickup)
+                    if (LabApi.Features.Wrappers.FirearmPickup.Create(CustomItem.Item, Pickup.Position, Pickup.Rotation, Vector3.one, networkSpawn: false) is not LabApi.Features.Wrappers.FirearmPickup scpFirearmPickup)
                         break;
+
                     if (!scpFirearmPickup.Base.Info.ItemId.TryGetTemplate<Firearm>(out var scpFirearm))
                         break;
+
                     scpFirearm.ItemSerial = scpFirearmPickup.Serial;
                     if (!scpFirearm.TryGetModule<Scp127MagazineModule>(out var scp127magazine))
                         break;
+
                     if (!scpFirearm.TryGetModule<Scp127Hitscan>(out var scp127hitscan))
                         break;
 
@@ -376,18 +346,23 @@ namespace UncomplicatedCustomItems.API.Features.CustomItemAPI
                     break;
 
                 case CustomWeapon weaponData:
-                    if (LabApi.Features.Wrappers.FirearmPickup.Create(CustomItem.Item, Pickup.Position) is not LabApi.Features.Wrappers.FirearmPickup firearmPickup)
+                    if (LabApi.Features.Wrappers.FirearmPickup.Create(CustomItem.Item, Pickup.Position, Pickup.Rotation, Vector3.one, networkSpawn: false) is not LabApi.Features.Wrappers.FirearmPickup firearmPickup)
                         break;
+
                     if (!firearmPickup.Base.Info.ItemId.TryGetTemplate<Firearm>(out var firearm))
                         break;
+                        
                     firearm.ItemSerial = firearmPickup.Serial;
                     if (!firearm.TryGetModule<MagazineModule>(out var magazine))
                         break;
+
                     if (!firearm.TryGetModule<HitscanHitregModuleBase>(out var hitscan))
                         break;
 
                     if (weaponData.Attachments.Count > 0)
+                    {
                         firearm.ApplyAttachmentsCode(firearm.GetCodeFromAttachmentNamesRaw(weaponData.Attachments.ToArray()), true);
+                    }
                     else
                     {
                         LogManager.Debug($"No attachments found for {CustomItem.Name} - {CustomItem.Id} applying random attachments...");
@@ -406,12 +381,12 @@ namespace UncomplicatedCustomItems.API.Features.CustomItemAPI
 
                 case CustomSCP244 scp244Data:
                     LogManager.Debug($"SCPItem is SCP-244");
-                    if (Scp244Pickup.Create(CustomItem.Item, Pickup.Position) is not Scp244Pickup scp244Pickup)
+                    if (Pickup.Create(CustomItem.Item, Pickup.Position, Pickup.Rotation, Vector3.one, networkSpawn: false) is not Scp244Pickup scp244Pickup)
                         break;
                     scp244Pickup.Base.MaxDiameter = scp244Data.MaxDiameter;
                     scp244Pickup.Base._activationDot = scp244Data.ActivationDot;
                     scp244Pickup.Base._health = scp244Data.Health;
-                    scp244Pickup.Base.enabled = scp244Data.Primed;
+                    scp244Pickup.State = scp244Data.Primed ? Scp244State.Active : Scp244State.Idle;
                     ReplacePickup(scp244Pickup);
                     break;
             }
@@ -512,7 +487,7 @@ namespace UncomplicatedCustomItems.API.Features.CustomItemAPI
             Pickup?.Destroy();
             newPickup.Spawn();
             Pickup = newPickup;
-            Serial = newPickup.Serial;
+            SetSerial(newPickup.Serial);
         }
 
         public void SaveProperties()
@@ -551,24 +526,6 @@ namespace UncomplicatedCustomItems.API.Features.CustomItemAPI
             if (magazine == null || hitscan == null)
                 return;
 
-            if (weaponData is CustomSCP127 scp127)
-            {
-                scp127.MaxAmmo = magazine.AmmoStored;
-                scp127.Damage = hitscan.BaseDamage;
-                scp127.Penetration = hitscan.BasePenetration;
-                scp127.Inaccuracy = hitscan.BaseBulletInaccuracy;
-                scp127.DamageFalloffDistance = hitscan.DamageFalloffDistance;
-            }
-
-            if (weaponData is CustomWeapon weapon)
-            {
-                weapon.MaxAmmo = magazine.AmmoStored;
-                weapon.Damage = hitscan.BaseDamage;
-                weapon.Penetration = hitscan.BasePenetration;
-                weapon.Inaccuracy = hitscan.BaseBulletInaccuracy;
-                weapon.DamageFalloffDistance = hitscan.DamageFalloffDistance;
-            }
-
             magazine.ServerResyncData();
         }
 
@@ -580,7 +537,7 @@ namespace UncomplicatedCustomItems.API.Features.CustomItemAPI
             Pickup = null;
             Item = pickedUp.Item;
             Owner = pickedUp.Player;
-            Serial = pickedUp.Item.Serial;
+            SetSerial(pickedUp.Item.Serial);
             SetItemProperties();
 
             if (Owner != null)
@@ -597,16 +554,19 @@ namespace UncomplicatedCustomItems.API.Features.CustomItemAPI
             if (dropped.Pickup == null)
                 return;
 
+            SaveProperties();
+
             Pickup = dropped.Pickup;
             Item = null;
             Owner = null;
-            Serial = dropped.Pickup.Serial;
-            SaveProperties();
+            SetSerial(dropped.Pickup.Serial);
 
             if (!PlayerCache.ContainsKey(dropped.Player))
                 PlayerCache.Add(dropped.Player, []);
 
             PlayerCache[dropped.Player].Remove(this);
+            if (PlayerCache[dropped.Player].Count == 0)
+                PlayerCache.Remove(dropped.Player);
         }
 
         public void OnThrew(PlayerThrewProjectileEventArgs ev)
@@ -614,12 +574,14 @@ namespace UncomplicatedCustomItems.API.Features.CustomItemAPI
             Pickup = ev.Projectile;
             Item = null;
             Owner = ev.Projectile.LastOwner;
-            Serial = ev.Projectile.Serial;
+            SetSerial(ev.Projectile.Serial);
 
             if (!PlayerCache.ContainsKey(ev.Player))
                 PlayerCache.Add(ev.Player, []);
 
             PlayerCache[ev.Player].Remove(this);
+            if (PlayerCache[ev.Player].Count == 0)
+                PlayerCache.Remove(ev.Player);
         }
 
         public void OnDetonated(ProjectileExplodedEventArgs ev)

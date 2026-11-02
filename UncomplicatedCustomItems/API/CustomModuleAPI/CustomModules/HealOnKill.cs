@@ -18,16 +18,16 @@ namespace UncomplicatedCustomItems.API.CustomModuleAPI.CustomModules
                 
             if (eventArgs is PlayerDeathEventArgs ev)
             {
-                if (!Utilities.TryGetSummonedCustomItem(ev.Attacker?.CurrentItem?.Serial ?? 0, out var item))
+                if (ev.Attacker == null || !Utilities.TryGetSummonedCustomItem(ev.Attacker.CurrentItem?.Serial ?? 0, out var item) || item?.CustomItem != CustomItem)
                     return;
 
-                if (ev.Attacker?.Health >= ev.Attacker?.MaxHealth && ConvertToAhpIfFull)
+                if (ev.Attacker.Health >= ev.Attacker.MaxHealth && ConvertToAhpIfFull)
                 {
                     ev.Attacker.ArtificialHealth += HealAmount;
                 }
                 else
                 {
-                    ev.Attacker?.Heal(HealAmount);
+                    ev.Attacker.Heal(HealAmount);
                 }
             }
         }

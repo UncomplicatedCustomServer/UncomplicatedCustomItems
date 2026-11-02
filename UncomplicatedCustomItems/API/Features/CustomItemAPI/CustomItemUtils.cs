@@ -11,14 +11,10 @@ namespace UncomplicatedCustomItems.API.Features.CustomItemAPI
             List<Pickup> pickupsInRoom = [];
             if (customItem.ForceSameItemType)
             {
-                pickupsInRoom = Pickup.List.Where(pickup =>
-                    pickup.Room == room && pickup.Type == customItem.Item && !SummonedAPICustomItem.TryGet(pickup.Serial, out _)).ToList();
+                pickupsInRoom = Pickup.List.Where(pickup => pickup.Room == room && pickup.Type == customItem.Item && !SummonedAPICustomItem.TryGet(pickup.Serial, out _) && !Utilities.IsSummonedCustomItem(pickup.Serial)).ToList();
             }
             else
-            {
-                pickupsInRoom = Pickup.List.Where(pickup =>
-                    pickup.Room == room && !SummonedAPICustomItem.TryGet(pickup.Serial, out _)).ToList();
-            }
+                pickupsInRoom = Pickup.List.Where(pickup => pickup.Room == room && !SummonedAPICustomItem.TryGet(pickup.Serial, out _) && !Utilities.IsSummonedCustomItem(pickup.Serial)).ToList();
 
             return FilterAndSelectPickup(pickupsInRoom, customItem);
         }
