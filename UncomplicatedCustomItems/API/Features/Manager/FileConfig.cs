@@ -16,6 +16,7 @@ using InventorySystem.Items.Usables.Scp330;
 using UncomplicatedCustomItems.API.ItemUpdater;
 using LabApi.Loader.Features.Yaml;
 using System.Linq;
+using InventorySystem.Items;
 
 namespace UncomplicatedCustomItems.API.Features.Manager
 {

@@ -15,6 +15,7 @@ using UncomplicatedCustomItems.Events;
 using InventorySystem.Items.Firearms.Modules;
 using UncomplicatedCustomItems.API.Features.CustomItemAPI;
 using MapGeneration;
+using InventorySystem.Items;
 
 namespace UncomplicatedCustomItems.API.ToolGun
 {
@@ -178,8 +179,11 @@ namespace UncomplicatedCustomItems.API.ToolGun
                         ev.Player.SendHint($"Relative position inside {room}: {relativePosition}. This was also sent to the console.", 6f);
                         ev.Player.SendConsoleMessage($"Relative position inside {room}: {relativePosition}", "white");
                         Vector3 scale = new(0.2f, 0.2f, 0.2f);
-                        PrimitiveObjectToy primitive = PrimitiveObjectToy.Create(hitInfo1.point);
-                        primitive.Type = PrimitiveType.Cube;
+                        PrimitiveObjectToy? primitive = PrimitiveObjectToy.Create(hitInfo1.point);
+                        if (primitive == null)
+                            return;
+                        
+                        primitive.Type = AdminToys.PrimitiveToyType.Cube;
                         primitive.Color = color;
                         primitive.Scale = scale;
                         primitive.Flags = AdminToys.PrimitiveFlags.Visible;

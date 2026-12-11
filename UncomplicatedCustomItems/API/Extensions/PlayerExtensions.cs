@@ -8,6 +8,7 @@ using System.Collections.Generic;
 using System.Linq;
 using UncomplicatedCustomItems.API.Features;
 using UnityEngine;
+using InventorySystem.Items;
 
 namespace UncomplicatedCustomItems.API.Extensions
 {

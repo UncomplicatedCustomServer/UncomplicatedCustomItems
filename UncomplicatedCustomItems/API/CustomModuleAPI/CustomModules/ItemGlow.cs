@@ -38,7 +38,10 @@ namespace UncomplicatedCustomItems.API.CustomModuleAPI.CustomModules
             if (PlayerHandler.ActiveLights.TryGetValue(pickup, out LightSourceToy oldLight) && oldLight != null && !oldLight.IsDestroyed)
                 oldLight.Destroy();
 
-            LightSourceToy light = LightSourceToy.Create(pickup.Position);
+            LightSourceToy? light = LightSourceToy.Create(pickup.Position);
+            if (light == null)
+                return;
+                
             light.Color = Color;
             light.Intensity = Intensity;
             light.Range = Range;

@@ -1,6 +1,7 @@
 ﻿using Achievements;
 using CustomPlayerEffects;
 using HarmonyLib;
+using InventorySystem.Items;
 using InventorySystem.Items.Usables;
 using LabApi.Features.Wrappers;
 using MEC;

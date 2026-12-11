@@ -48,14 +48,19 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <PackageReference Include="Northwood.LabAPI" Version="1.1.7" Publicize="true" />
-    <PackageReference Include="ExMod.Exiled" Version="9.14.2" Condition=" '$(Configuration)' == 'Exiled' Or '$(Configuration)' == 'Exiled-Debug'" />
+    <PackageReference Include="ExMod.Exiled" Version="10.0.0" Condition=" '$(Configuration)' == 'Exiled' Or '$(Configuration)' == 'Exiled-Debug'" />
     <PackageReference Include="Lib.Harmony" Version="2.2.2" />
     <PackageReference Include="System.Text.Json" Version="9.0.0.0" />
     <PackageReference Include="BepInEx.AssemblyPublicizer.MSBuild" Version="0.4.*" />
   </ItemGroup>
 
   <ItemGroup>
+    <Reference Include="LabApi" Publicize="true" HintPath="$(SL_REFERENCES)/LabApi.dll" />
+    <Reference Include="DigitalDust" Publicize="true" HintPath="$(SL_REFERENCES)/DigitalDust.dll" />
+    <Reference Include="DiscordGameSDK" Publicize="true" HintPath="$(SL_REFERENCES)/DiscordGameSDK.dll" />
+    <Reference Include="Northwood.SCPSL" Publicize="true" HintPath="$(SL_REFERENCES)/Northwood.SCPSL.dll" />
+    <Reference Include="Northwood.Versioning" Publicize="true" HintPath="$(SL_REFERENCES)/Northwood.Versioning.dll" />
+    <Reference Include="Northwood.UnityTools" Publicize="true" HintPath="$(SL_REFERENCES)/Northwood.UnityTools.dll" />
     <Reference Include="Assembly-CSharp" Publicize="true" HintPath="$(SL_REFERENCES)\Assembly-CSharp.dll" />
     <Reference Include="Assembly-CSharp-firstpass" Publicize="true" HintPath="$(SL_REFERENCES)\Assembly-CSharp-firstpass.dll" />
     <Reference Include="Mirror" Publicize="true" HintPath="$(SL_REFERENCES)\Mirror.dll" />

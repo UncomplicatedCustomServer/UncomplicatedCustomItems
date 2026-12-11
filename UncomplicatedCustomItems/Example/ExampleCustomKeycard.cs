@@ -1,4 +1,5 @@
 ﻿using UncomplicatedCustomItems.API.Attributes;
+using InventorySystem.Items;
 using UncomplicatedCustomItems.API.Features;
 using UnityEngine;
 using UncomplicatedCustomItems.API.Features.CustomItemAPI;

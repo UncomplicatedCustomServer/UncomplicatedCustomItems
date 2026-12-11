@@ -1,4 +1,5 @@
 using InventorySystem.Items.Usables.Scp330;
+using InventorySystem.Items;
 using LabApi.Events.Arguments.PlayerEvents;
 using LabApi.Features.Wrappers;
 using UncomplicatedCustomItems.API.Attributes;

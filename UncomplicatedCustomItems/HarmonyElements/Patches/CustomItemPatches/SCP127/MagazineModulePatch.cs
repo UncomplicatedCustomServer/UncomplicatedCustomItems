@@ -1,5 +1,6 @@
 using System;
 using HarmonyLib;
+using InventorySystem.Items;
 using InventorySystem.Items.Firearms.Modules.Scp127;
 using UncomplicatedCustomItems.API;
 using UncomplicatedCustomItems.API.Enums;

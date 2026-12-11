@@ -1,4 +1,5 @@
 ﻿using LabApi.Events.Arguments.ServerEvents;
+using InventorySystem.Items;
 using LabApi.Features.Wrappers;
 using UncomplicatedCustomItems.API.Attributes;
 using UncomplicatedCustomItems.API.Features;

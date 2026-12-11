@@ -4,6 +4,7 @@ using LabApi.Events.Arguments.Scp914Events;
 using LabApi.Events.Handlers;
 using Scp914;
 using UncomplicatedCustomItems.API.Features;
+using InventorySystem.Items;
 using UncomplicatedCustomItems.API.Features.Manager;
 
 namespace UncomplicatedCustomItems.API.CustomModuleAPI.CustomModules

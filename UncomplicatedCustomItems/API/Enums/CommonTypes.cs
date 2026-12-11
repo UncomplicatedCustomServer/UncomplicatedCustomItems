@@ -91,7 +91,7 @@ namespace UncomplicatedCustomItems.API.Enums
         [CommonTypes(typeof(RespawnWave))]
         RespawnWave,
 
-        [CommonTypes(typeof(LabApi.Features.Wrappers.Scp914))]
+        [CommonTypes(typeof(Scp914Room))]
         Scp914,
 
         [CommonTypes(typeof(Tesla))]

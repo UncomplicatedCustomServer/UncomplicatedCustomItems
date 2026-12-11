@@ -5,6 +5,7 @@ using LabApi.Features.Wrappers;
 using MEC;
 using UncomplicatedCustomItems.API.Extensions;
 using UncomplicatedCustomItems.Events;
+using InventorySystem.Items;
 using UnityEngine;
 
 namespace UncomplicatedCustomItems.API.CustomModuleAPI.CustomModules

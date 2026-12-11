@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using UncomplicatedCustomItems.API.Attributes;
+using InventorySystem.Items;
 using UncomplicatedCustomItems.API.Features;
 using UnityEngine;
 using InventorySystem.Items.Firearms.Attachments;

@@ -3,7 +3,6 @@ using System.Collections;
 using System.Collections.Generic;
 using System.Reflection;
 using UncomplicatedCustomItems.API.Features.SpecificData;
-
 using YamlDotNet.Serialization;
 using YamlDotNet.Serialization.NamingConventions;
 using UncomplicatedCustomItems.API.Features;
@@ -11,6 +10,7 @@ using UncomplicatedCustomItems.API.Features.Manager;
 using UncomplicatedCustomItems.API.Enums;
 using UncomplicatedCustomItems.API.CustomModuleAPI;
 using System.Text.Json;
+using InventorySystem.Items;
 
 namespace UncomplicatedCustomItems.API
 {

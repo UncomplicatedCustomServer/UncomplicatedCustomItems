@@ -33,13 +33,14 @@ using InventorySystem.Items.Autosync;
 using static InventorySystem.Items.Usables.StatusMessage;
 using InventorySystem.Items.Usables;
 using UncomplicatedCustomItems.Integrations;
+using System.Diagnostics;
 
 namespace UncomplicatedCustomItems.Events
 {
     internal class PlayerHandler
     {
-        private static readonly double _tickFrequencyMs = 1000d / System.Diagnostics.Stopwatch.Frequency;
-        internal static long NowMs() => (long)(System.Diagnostics.Stopwatch.GetTimestamp() * _tickFrequencyMs);
+        private static readonly double _tickFrequencyMs = 1000d / Stopwatch.Frequency;
+        internal static long NowMs() => (long)(Stopwatch.GetTimestamp() * _tickFrequencyMs);
 
         internal static Dictionary<Player, CoroutineHandle> _humeShieldRegenCoroutine = [];
         internal static Dictionary<int, CapybaraToy> _capybaras = [];

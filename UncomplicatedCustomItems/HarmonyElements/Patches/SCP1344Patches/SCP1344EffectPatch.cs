@@ -1,4 +1,5 @@
 using HarmonyLib;
+using InventorySystem.Items;
 using InventorySystem.Items.Usables.Scp1344;
 using UncomplicatedCustomItems.API;
 using UncomplicatedCustomItems.API.Enums;

@@ -7,6 +7,7 @@ using System;
 using UncomplicatedCustomItems.API.Features;
 using UncomplicatedCustomItems.API.Features.Manager;
 using UnityEngine;
+using InventorySystem.Items;
 
 namespace UncomplicatedCustomItems.API.CustomModuleAPI.CustomModules
 {
@@ -81,7 +82,7 @@ namespace UncomplicatedCustomItems.API.CustomModuleAPI.CustomModules
                     else if (apiType == "normal")
                     {
                         ItemType enumType = (ItemType)ItemId;
-                        if (enumType == global::ItemType.SCP244a || enumType == global::ItemType.SCP244b)
+                        if (enumType == InventorySystem.Items.ItemType.SCP244a || enumType == InventorySystem.Items.ItemType.SCP244b)
                         {
                             LogManager.Debug($"Item is SCP244a or SCP244b");
                             Scp244Pickup? scp244Pickup = (Scp244Pickup?)Pickup.Create(enumType, ev.Position, Quaternion.identity, Vector3.one, networkSpawn: false);

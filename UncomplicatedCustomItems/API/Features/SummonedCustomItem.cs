@@ -1,4 +1,5 @@
 ﻿using InventorySystem;
+using InventorySystem.Items;
 using InventorySystem.Items.Autosync;
 using InventorySystem.Items.Firearms;
 using InventorySystem.Items.Firearms.Attachments;
@@ -246,7 +247,7 @@ namespace UncomplicatedCustomItems.API.Features
                             microHID.Base.BrokenSync.ServerSetBroken();
                         break;
 
-                    case CustomItemType.ParticleDisruptor when Item is ParticleDisruptorItem pd && CustomItem.CustomData is ParticleDisruptorData pdData:
+                    case CustomItemType.ParticleDisruptor when Item is ParticleDisruptorFirearm pd && CustomItem.CustomData is ParticleDisruptorData pdData:
                         pd.Base.TryGetModule<DisruptorHitregModule>(out var hitregModule);
                         hitregModule.BasePenetration = pdData.Penetration > 1f ? pdData.Penetration / 100f : pdData.Penetration;
                         break;
@@ -511,7 +512,10 @@ namespace UncomplicatedCustomItems.API.Features
         {
             DestroyLight();
 
-            Light newLight = Light.Create(parentTransform);
+            Light? newLight = Light.Create(parentTransform);
+            if (newLight == null)
+                return;
+
             if (!ColorUtility.TryParseHtmlString(data.HexColor, out Color color))
                 color = Color.white;
 
@@ -552,7 +556,10 @@ namespace UncomplicatedCustomItems.API.Features
                     return;
 
                 DestroyLight();
-                Light newLight = Light.Create(flashItem.gameObject.transform.position);
+                Light? newLight = Light.Create(flashItem.gameObject.transform.position);
+                if (newLight == null)
+                    return;
+
                 if (!ColorUtility.TryParseHtmlString(data.HexColor, out Color color))
                     color = Color.white;
 
@@ -579,7 +586,10 @@ namespace UncomplicatedCustomItems.API.Features
                     return;
 
                 DestroyLight();
-                Light newLight = Light.Create(lantern.gameObject.transform.position);
+                Light? newLight = Light.Create(lantern.gameObject.transform.position);
+                if (newLight == null)
+                    return;
+
                 if (!ColorUtility.TryParseHtmlString(data.HexColor, out Color color))
                     color = Color.white;
 

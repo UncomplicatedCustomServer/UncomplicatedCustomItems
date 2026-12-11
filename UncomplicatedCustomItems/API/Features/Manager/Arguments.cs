@@ -15,6 +15,7 @@ using UncomplicatedCustomItems.API.Enums;
 using UnityEngine;
 using PlayerEvent = LabApi.Events.Handlers.PlayerEvents;
 using UncomplicatedCustomItems.Integrations;
+using InventorySystem.Items;
 
 namespace UncomplicatedCustomItems.API.Features.Manager
 {

@@ -11,6 +11,7 @@ using System;
 using UncomplicatedCustomItems.API.Enums;
 using UncomplicatedCustomItems.Events.Arguments.CustomItemEvents;
 using UncomplicatedCustomItems.API.Features.CustomItemAPI;
+using InventorySystem.Items;
 
 namespace UncomplicatedCustomItems.API
 {

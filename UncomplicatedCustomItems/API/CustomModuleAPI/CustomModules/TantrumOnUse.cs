@@ -4,6 +4,7 @@ using LabApi.Events.Handlers;
 using LabApi.Features.Wrappers;
 using UncomplicatedCustomItems.API.CustomModuleAPI.CustomModules.Enums;
 using UnityEngine;
+using InventorySystem.Items;
 
 namespace UncomplicatedCustomItems.API.CustomModuleAPI.CustomModules
 {
@@ -76,7 +77,9 @@ namespace UncomplicatedCustomItems.API.CustomModuleAPI.CustomModules
             if (Physics.Raycast(target.Position, Vector3.down, out RaycastHit hitInfo, 3f))
                 targetPosition = hitInfo.point + Vector3.up * 1.25f;
 
-            TantrumHazard tantrum = TantrumHazard.Spawn(targetPosition, target.Rotation, Vector3.one);
+            TantrumHazard? tantrum = TantrumHazard.Create(targetPosition, target.Rotation, Vector3.one);
+            if (tantrum == null)
+                return;
 
             foreach (TeslaGate gate in TeslaGate.AllGates)
             {

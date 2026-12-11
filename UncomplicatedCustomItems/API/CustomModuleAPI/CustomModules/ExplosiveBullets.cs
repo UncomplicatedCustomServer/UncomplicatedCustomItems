@@ -2,6 +2,7 @@ using InventorySystem.Items.Firearms.Modules.Misc;
 using LabApi.Features.Wrappers;
 using UncomplicatedCustomItems.API.Extensions;
 using UncomplicatedCustomItems.HarmonyElements.Patches.CustomItemPatches;
+using InventorySystem.Items;
 using UnityEngine;
 
 namespace UncomplicatedCustomItems.API.CustomModuleAPI.CustomModules

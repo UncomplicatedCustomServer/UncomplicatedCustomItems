@@ -1,4 +1,5 @@
 ﻿using CommandSystem;
+using InventorySystem.Items;
 using System;
 using UncomplicatedCustomItems.API.Enums;
 using UncomplicatedCustomItems.API.Features;

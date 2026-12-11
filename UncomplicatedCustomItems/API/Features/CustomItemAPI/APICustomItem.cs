@@ -9,6 +9,7 @@ using UncomplicatedCustomItems.API.Extensions;
 using UncomplicatedCustomItems.API.Features.Manager;
 using UnityEngine;
 using MEC;
+using InventorySystem.Items;
 
 namespace UncomplicatedCustomItems.API.Features.CustomItemAPI
 {

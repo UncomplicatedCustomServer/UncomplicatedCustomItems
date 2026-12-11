@@ -2,6 +2,7 @@
 using System.Collections.Generic;
 using System.Linq;
 using CommandSystem;
+using InventorySystem.Items;
 using LabApi.Features.Wrappers;
 using UncomplicatedCustomItems.API;
 using UncomplicatedCustomItems.API.Extensions;
@@ -40,10 +41,12 @@ namespace UncomplicatedCustomItems.Commands.Admin
                     player.AddItem((ItemType)Enum.Parse(typeof(ItemType), item));
                     text = $"Gave normal item to {player.DisplayName}";
                     break;
+
                 case "CustomItem":
                     player.GiveCustomItem(CustomItem.List.RandomItem());
                     text = $"Gave CustomItem to {player.DisplayName}";
                     break;
+                    
                 case "Both":
                     List<string> both = Enum.GetNames(typeof(ItemType)).ToList();
                     CustomItem.List.ForEach(c => both.Add(c.Name));

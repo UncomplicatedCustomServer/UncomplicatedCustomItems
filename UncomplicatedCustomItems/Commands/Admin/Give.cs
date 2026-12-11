@@ -10,6 +10,7 @@ using UncomplicatedCustomItems.API.Features.SpecificData;
 using InventorySystem.Items.Usables.Scp330;
 using UncomplicatedCustomItems.Events;
 using MEC;
+using InventorySystem.Items;
 
 namespace UncomplicatedCustomItems.Commands.Admin
 {

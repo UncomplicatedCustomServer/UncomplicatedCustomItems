@@ -7,6 +7,7 @@ using LabApi.Events.Arguments.PlayerEvents;
 using LabApi.Events.Handlers;
 using UnityEngine;
 using static InventorySystem.Items.Firearms.Modules.DisruptorActionModule;
+using InventorySystem.Items;
 
 namespace UncomplicatedCustomItems.API.CustomModuleAPI.CustomModules
 {
@@ -23,8 +24,10 @@ namespace UncomplicatedCustomItems.API.CustomModuleAPI.CustomModules
             {
                 if (!InventoryItemLoader.TryGetItem(ItemType.ParticleDisruptor, out ParticleDisruptor disruptor))
                     return;
+
                 if (!disruptor.TryGetModule(out ImpactEffectsModule impactmodule))
                     return;
+                    
                 if (!disruptor.TryGetModule(out DisruptorHitregModule hitregmodule))
                     return;
 

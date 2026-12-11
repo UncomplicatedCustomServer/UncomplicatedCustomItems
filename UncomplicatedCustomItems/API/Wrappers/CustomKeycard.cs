@@ -7,6 +7,7 @@ using UncomplicatedCustomItems.API.Features;
 using UncomplicatedCustomItems.API.Features.Manager;
 using UncomplicatedCustomItems.API.Extensions;
 using UnityEngine;
+using InventorySystem.Items;
 
 namespace UncomplicatedCustomItems.API.Wrappers
 {

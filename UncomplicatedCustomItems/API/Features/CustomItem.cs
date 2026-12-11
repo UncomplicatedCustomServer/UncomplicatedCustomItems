@@ -8,6 +8,7 @@ using UncomplicatedCustomItems.API.Enums;
 using UncomplicatedCustomItems.API.Features.Manager;
 using UncomplicatedCustomItems.API.Extensions;
 using UncomplicatedCustomItems.API.CustomModuleAPI;
+using InventorySystem.Items;
 
 namespace UncomplicatedCustomItems.API.Features
 {

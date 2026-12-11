@@ -2,6 +2,7 @@
 using UncomplicatedCustomItems.API.Features;
 using UnityEngine;
 using UncomplicatedCustomItems.API.Features.CustomItemAPI;
+using InventorySystem.Items;
 
 namespace UncomplicatedCustomItems.API.Extensions
 {

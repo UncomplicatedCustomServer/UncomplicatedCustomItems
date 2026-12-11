@@ -11,6 +11,7 @@ using UnityEngine;
 using ServerEvent = LabApi.Events.Handlers.ServerEvents;
 using UncomplicatedCustomItems.API.Features.Networking;
 using LabApi.Features.Wrappers;
+using InventorySystem.Items;
 
 namespace UncomplicatedCustomItems.Events
 {

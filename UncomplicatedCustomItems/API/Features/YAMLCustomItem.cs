@@ -3,6 +3,7 @@ using System.ComponentModel;
 using UncomplicatedCustomItems.API.Features.SpecificData;
 using UncomplicatedCustomItems.API.Enums;
 using UnityEngine;
+using InventorySystem.Items;
 
 namespace UncomplicatedCustomItems.API.Features
 {
